@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/annayzhu/qPCR-analysis-studio",
-  "commit": "329a060e532650eab6ec72e22533de1e0682a32e",
+  "commit": "f59376a06d96239db22a67b8c4371d82b1dde28c",
   "baseline": "7e812fc2ed899a16ce8410edaebfeaf6fcc8b36b",
   "publication": "branch main",
   "build": "node scripts/build-offline.mjs",
@@ -8,12 +8,12 @@
   "lockfileSha256": "12e268ee5314b955bd0eaeda46785f4673c00dc1431bd01690a3c57af363931c",
   "files": {
     "index.html": {
-      "sha256": "65602e01e58cd07bd3f4aa231198e4b0af526f87498f60a797fc7137516de2e5",
-      "bytes": 2751382
+      "sha256": "7ce5736dec4d8795dc21e9ae9225af27dece0d670dc528eb8fe2ec39fb6a5cbc",
+      "bytes": 2751626
     },
     "offline.zip": {
-      "sha256": "82c947ff6461e0d96bdbc31e11ceefb302dd56e1c995ebd63f6d85ced1798153",
-      "bytes": 799878
+      "sha256": "e5e795f875eef0bb5f1c70de0b20d6b12d63407c8dd97829383a5fb3fb7003ab",
+      "bytes": 799951
     }
   }
 }

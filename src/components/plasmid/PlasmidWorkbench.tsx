@@ -3,6 +3,10 @@
 import { Download, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openPlasmid } from "@/app/tools/plasmid/actions";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/attachment-limits";
+import { fitWorkspace, fromBase64, tabSignature, toBase64, type PlasmidWorkspace } from "@/lib/plasmid/workspace-file";
+import { readToolFile, TOOL_FILE_DOWNLOAD_LIMIT, toolFileDefaultName, toolFileLabels } from "@/lib/tool-files";
+import { downloadToolFile, megabytes, SavedFiles, saveToolFile, useAsk } from "../ToolFileDialogs";
 import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/components/I18nProvider";
 import { copyCalculation } from "@/lib/calculators/clipboard";
@@ -290,17 +294,138 @@ export function PlasmidWorkbench({ initial, plasmids = [], folders = [], library
     },
   };
 
+  // Workspace files (Q495): every open tab kept as one tool file, opened again later; closing asks about unkept changes.
+  const zh = locale === "zh";
+  const asker = useAsk(zh);
+  const [workspaceFile, setWorkspaceFile] = useState<{ id: string; revision: number; name: string }>();
+  const [workspaceList, setWorkspaceList] = useState(false);
+  const workspacePicker = useRef<HTMLInputElement>(null);
+  const choices = { completeness, removed, comparing, alignments, apart };
+  // What each tab looked like when it opened, was saved to inventory, or went into a workspace file.
+  const [baselines, setBaselines] = useState<Record<string, string>>({});
+  const [seenSavedTo, setSeenSavedTo] = useState(savedTo);
+  const missingBaselines = items.filter((item) => baselines[item.key] === undefined);
+  if (missingBaselines.length) setBaselines((current) => ({ ...current, ...Object.fromEntries(missingBaselines.map((item) => [item.key, tabSignature(choices, item.key)])) }));
+  if (seenSavedTo !== savedTo) {
+    setSeenSavedTo(savedTo);
+    const changed = Object.keys(savedTo).filter((key) => savedTo[key] !== seenSavedTo[key]);
+    if (changed.length) setBaselines((current) => ({ ...current, ...Object.fromEntries(changed.map((key) => [key, tabSignature(choices, key)])) }));
+  }
+  const unsaved = new Set(items.filter((item) => baselines[item.key] !== undefined && baselines[item.key] !== tabSignature(choices, item.key)).map((item) => item.key));
+  useEffect(() => {
+    if (!unsaved.size) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved.size]);
+
+  const workspaceNow = (): PlasmidWorkspace => ({
+    version: 1, files: files.map((file) => ({ path: file.path, base64: toBase64(file.bytes) })), products: stored.map((document) => document.productId),
+    closed, order, activeKey, views, comparing, alignments, completeness, removed, apart, savedTo, allFrames,
+    tabs: documents.map(({ key, name }) => ({ key, name })),
+  });
+  const workspaceName = () => workspaceFile?.name ?? toolFileDefaultName("plasmid-workbench", { name: documents[0]?.name }, zh);
+  // Room for the tool-file wrapper around the workspace.
+  const wrapper = 64 * 1024;
+  /** The workspace within `limit`; if originals had to be left out, says which before going on. */
+  const fittedWorkspace = async (limit: number) => {
+    const { workspace, left } = fitWorkspace(workspaceNow(), limit);
+    if (!left.length) return workspace;
+    const answer = await asker.choose(zh ? "有原文件放不进这个文件" : "Some original files do not fit", <><p>{zh ? `上限 ${megabytes(limit)}。以下原文件最大，会被留下，它们的标签不会保存：` : `The limit is ${megabytes(limit)}. These largest originals are left out, and their tabs are not kept:`}</p><ul className="mt-2 list-disc pl-5">{left.map((path) => <li key={path} data-i18n-ignore>{path}</li>)}</ul></>,
+      [{ value: "go", label: zh ? "保存其余部分" : "Keep the rest", tone: "primary" }, { value: "cancel", label: zh ? "取消" : "Cancel" }]);
+    return answer === "go" ? workspace : undefined;
+  };
+  const keepAll = () => setBaselines(Object.fromEntries(items.map((item) => [item.key, tabSignature(choices, item.key)])));
+  const saveWorkspace = async (asNew = false) => {
+    const workspace = await fittedWorkspace(MAX_ATTACHMENT_BYTES - wrapper);
+    if (!workspace) return false;
+    const file = await saveToolFile({ toolId: "plasmid-workbench", zh, state: workspace, current: workspaceFile, asNew, ask: asker, suggestedName: workspaceName() });
+    if (!file) return false;
+    setWorkspaceFile({ id: file.id, revision: file.revision, name: file.name });
+    keepAll();
+    return true;
+  };
+  /** Asks whether to save the workspace before unkept changes go; false when the person cancels or the save fails. */
+  const saveFirst = async (title: string, body: string) => {
+    const answer = await asker.choose(title, body,
+      [{ value: "save", label: zh ? "保存工作区" : "Save workspace", tone: "primary" }, { value: "discard", label: zh ? "不保存" : "Don't save", tone: "destructive" }, { value: "cancel", label: zh ? "取消" : "Cancel" }]);
+    return answer === "discard" || (answer === "save" && (await saveWorkspace()));
+  };
+  /** Opens a workspace in place of what is open, after asking about unkept changes. */
+  const restoreWorkspace = async (workspace: PlasmidWorkspace, file?: { id: string; revision: number; name: string }) => {
+    if (unsaved.size && !(await saveFirst(zh ? "当前标签有未保存的修改" : "Open tabs have unsaved changes", zh ? "打开工作区会替换现在打开的标签。先保存吗？" : "Opening a workspace replaces the open tabs. Save first?"))) return;
+    const decoded = workspace.files.map((item) => ({ path: item.path, bytes: fromBase64(item.base64) }));
+    if (decoded.length) { if (!(await load(decoded))) return; } else { setFiles([]); setSources([]); }
+    const reopened: InventoryDocument[] = [];
+    const missing: string[] = [];
+    for (const productId of workspace.products) {
+      const { document } = await openPlasmid(productId);
+      if (document) reopened.push(document); else missing.push(productId);
+    }
+    setStored(reopened);
+    setClosed(workspace.closed); setOrder(workspace.order); setActiveKey(workspace.activeKey);
+    setViews(workspace.views as Record<string, Tab>); setComparing(workspace.comparing); setAlignments(workspace.alignments as Record<string, AlignmentMemory>);
+    setCompleteness(workspace.completeness as Record<string, { completeness: Completeness; source: CompletenessSource | null }>);
+    setRemoved(workspace.removed); setApart(workspace.apart); setSavedTo(workspace.savedTo); setAllFrames(workspace.allFrames);
+    setBaselines(Object.fromEntries(workspace.tabs.map((tab) => [tab.key, tabSignature(workspace, tab.key)])));
+    setWorkspaceFile(file);
+    setShape(undefined);
+    setShowImport(!workspace.tabs.length);
+    if (missing.length) await asker.tell(zh ? "有质粒已不在库存中" : "Some plasmids are no longer in inventory", zh ? `${missing.length} 个保存过的质粒没有打开。` : `${missing.length} saved plasmid(s) did not open.`);
+  };
+  const openWorkspaceText = async (name: string, text: string) => {
+    const opened = readToolFile(text, name, "plasmid-workbench");
+    if (opened.ok) return restoreWorkspace(opened.state as PlasmidWorkspace);
+    await asker.tell(zh ? "这不是质粒工作区文件" : "This is not a plasmid workspace file", opened.reason === "other-tool" ? (zh ? `它属于${toolFileLabels[opened.toolId][0]}，请在那个工具里打开。` : `It belongs to ${toolFileLabels[opened.toolId][1]}; open it there.`) : undefined);
+  };
+  /** Closes tabs; when any has unkept changes, offers to save the workspace first. */
+  const closeAsking = async (keys: string[]) => {
+    const pending = keys.filter((key) => unsaved.has(key));
+    if (pending.length) {
+      const names = documents.filter((document) => pending.includes(document.key)).map((document) => document.name);
+      const proceed = await saveFirst(zh ? `${names.length > 1 ? `${names.length} 个标签` : `「${names[0]}」`}有未保存的修改` : `${names.length > 1 ? `${names.length} tabs have` : `“${names[0]}” has`} unsaved changes`,
+        zh ? "这些修改没有存到库存，也不在工作区文件里。关闭前保存工作区吗？" : "These changes are neither in inventory nor in a workspace file. Save the workspace before closing?");
+      if (!proceed) return;
+    }
+    closeDocuments(keys);
+  };
+  const workspaceMenu = <>
+    <button type="button" disabled={!items.length} onClick={() => void saveWorkspace()}>{workspaceFile ? "Save workspace" : "Save workspace…"}</button>
+    {workspaceFile ? <button type="button" onClick={() => void saveWorkspace(true)}>Save workspace as…</button> : null}
+    <button type="button" onClick={() => setWorkspaceList(true)}>Open a saved workspace…</button>
+    <button type="button" disabled={!items.length} onClick={async () => { const workspace = await fittedWorkspace(TOOL_FILE_DOWNLOAD_LIMIT - wrapper); if (workspace) await downloadToolFile("plasmid-workbench", workspaceName(), workspace, zh, asker.tell); }}>Download workspace file</button>
+    <button type="button" onClick={() => workspacePicker.current?.click()}>Open workspace file…</button>
+  </>;
+
   return (
     <div className="ln-pw">
       <DocumentTabs
         documents={documents}
         activeKey={showImport ? undefined : activeKey}
         onChoose={choose}
-        onClose={closeDocuments}
-        onCloseAll={() => closeDocuments(items.map((item) => item.key))}
+        onClose={(keys) => void closeAsking(keys)}
+        onCloseAll={() => void closeAsking(items.map((item) => item.key))}
         onOpenFiles={() => openFiles()}
         onMove={moveDocument}
+        unsaved={unsaved}
+        menu={embedded ? undefined : workspaceMenu}
       />
+      <input ref={workspacePicker} type="file" accept=".json,application/json" hidden onChange={async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) await openWorkspaceText(file.name, await file.text());
+      }} />
+      {workspaceList ? <SavedFiles toolId="plasmid-workbench" zh={zh} openKeys={new Set(workspaceFile ? [workspaceFile.id] : [])} choose={asker.choose} onClose={() => setWorkspaceList(false)}
+        onRenamed={(file) => setWorkspaceFile((current) => (current?.id === file.id ? { ...current, name: file.name } : current))}
+        onDeleted={(id) => setWorkspaceFile((current) => (current?.id === id ? undefined : current))}
+        onOpen={async (file) => {
+          const response = await fetch(`/api/tool-files/${file.id}`);
+          const result = await response.json() as { file?: { state: PlasmidWorkspace; revision: number; name: string; id: string }; error?: string };
+          if (!result.file) return void asker.tell(zh ? "无法打开" : "Could not open", result.error);
+          setWorkspaceList(false);
+          await restoreWorkspace(result.file.state, { id: result.file.id, revision: result.file.revision, name: result.file.name });
+        }} /> : null}
+      {asker.dialog}
       <aside className="ln-pw-rail" aria-label="Files" hidden={!hasRail}>
         {reads.length ? (
           <section>

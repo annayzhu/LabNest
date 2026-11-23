@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/annayzhu/CopyNumber_Analyzer",
-  "commit": "ca8fac68d1d67155a16654db3a5d6c7e76f1724d",
+  "commit": "d0f9f46f7ff2684df96b492242ec7bc52b9962fb",
   "publication": "branch main",
   "files": {
     "index.html": {
@@ -8,8 +8,8 @@
       "bytes": 19422
     },
     "app.js": {
-      "sha256": "40faf61f57e5365e13a8fe8cfbdf3e075cb907611e893bab9050ca22ed8b0787",
-      "bytes": 102003
+      "sha256": "d7f0ab8376678c77f6b4daa2238b317a6a32d7d69a843b448d2a5debac4f3a28",
+      "bytes": 102593
     },
     "core.js": {
       "sha256": "71af8a45353c437320f63bb235d3fde13a8ab8f4b0386f1374657f562b466ed0",
@@ -24,8 +24,8 @@
       "bytes": 11762
     },
     "styles.css": {
-      "sha256": "2ed75a924469bfdeb382383d128e419def3c0d91feecfc332ad01870b6ca4699",
-      "bytes": 34225
+      "sha256": "83a5a7ba5300d013eebef443c1f07fdc307cb8fbf5bf6897d152d1ea16d84701",
+      "bytes": 34393
     }
   }
 }

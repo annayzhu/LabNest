@@ -2225,3 +2225,20 @@ model ToolWorkflowDraft {
   boundRecordId String?
   updatedAt     DateTime @updatedAt
 }
+
+// A tool's saved work (a plate layout, an analysis, a plasmid workspace) that can be opened again later. The full state
+// lives in one attachment (linked as target "tool_file"); `revision` goes up on each save so two saves cannot overwrite
+// each other unnoticed.
+model ToolFile {
+  id           String   @id @default(cuid())
+  toolId       String
+  name         String
+  revision     Int      @default(1)
+  attachmentId String
+  summary      String   @default("")
+  size         Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([toolId, updatedAt])
+}

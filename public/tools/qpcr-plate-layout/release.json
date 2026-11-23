@@ -1,21 +1,21 @@
 {
   "repository": "https://github.com/annayzhu/qPCR-Plate-Layout-Planner",
-  "commit": "616fcec33a1265a8a8615c1ced367cc8eda6a4c9",
+  "commit": "d41abeae44b36bc87788274776a4ab5889917885",
   "source": "git archive of the committed revision; uncommitted files excluded",
   "build": "node scripts/build-portable.mjs",
   "node": "v22.23.1",
   "lockfileSha256": "838600def2475cb4129ba48105ecf9bf7fef7ca5866b582313b39b8662f3f22b",
   "files": {
     "index.html": {
-      "sha256": "ea4f43e4e783cd694bb05d178f2489b6aaaf638cf3c60806d18bb2d8403b94b9",
-      "bytes": 1850063
+      "sha256": "367a806553f6a888dd959a63a8cb5ee8cc13305a9202e15c4d942123fe40781d",
+      "bytes": 1850210
     },
     "README_CN_EN.txt": {
       "sha256": "c0b0961b3e60c56ba4ce8b005da3b7267c2308ec5ee2190762ebd8cf52123557",
       "bytes": 4041
     },
     "VERSION.txt": {
-      "sha256": "111f374d212ba8f949a2238e2163f321b801f389a4febf3050f4ebf3254d4647",
+      "sha256": "6923393b9eb1506a4773d519700652f00e0bf8333ccfde43d058066fee238bd5",
       "bytes": 170
     },
     "THIRD_PARTY_LICENSES.txt": {

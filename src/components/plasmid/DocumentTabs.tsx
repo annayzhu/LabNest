@@ -1,7 +1,7 @@
 "use client";
 
 import { Activity, Dna, MoreHorizontal, Plus, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
 export type OpenDocument = { key: string; name: string; kind: "record" | "read"; title?: string };
 
@@ -10,7 +10,7 @@ export type OpenDocument = { key: string; name: string; kind: "record" | "read";
  * view and selection, can be dragged to another place, and closes on its own. The list at the end reaches every tab when
  * they no longer fit.
  */
-export function DocumentTabs({ documents, activeKey, onChoose, onClose, onCloseAll, onOpenFiles, onMove }: {
+export function DocumentTabs({ documents, activeKey, onChoose, onClose, onCloseAll, onOpenFiles, onMove, unsaved, menu: workspaceMenu }: {
   documents: OpenDocument[];
   activeKey?: string;
   onChoose: (key: string) => void;
@@ -19,6 +19,10 @@ export function DocumentTabs({ documents, activeKey, onChoose, onClose, onCloseA
   onOpenFiles: () => void;
   /** Puts `key` where `before` is now. */
   onMove: (key: string, before: string) => void;
+  /** Tabs with changes kept nowhere yet (Q495); they show a dot. */
+  unsaved?: Set<string>;
+  /** Workspace file actions at the end of the list; a click on one closes the menu. */
+  menu?: ReactNode;
 }) {
   const dragged = useRef<string | undefined>(undefined);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -46,6 +50,7 @@ export function DocumentTabs({ documents, activeKey, onChoose, onClose, onCloseA
               <button type="button" role="tab" aria-selected={document.key === activeKey} title={document.title ?? document.name} onClick={() => onChoose(document.key)}>
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span data-i18n-ignore>{document.name}</span>
+                {unsaved?.has(document.key) ? <span className="ln-pw-doc-dot" role="img" aria-label="Unsaved changes" /> : null}
               </button>
               <button type="button" className="ln-pw-doc-close" aria-label="Close tab" onClick={() => onClose([document.key])}><X className="h-3 w-3" aria-hidden /></button>
             </div>
@@ -53,13 +58,14 @@ export function DocumentTabs({ documents, activeKey, onChoose, onClose, onCloseA
         })}
       </div>
       <button type="button" className="ln-pw-doc-open" onClick={onOpenFiles}><Plus className="h-3.5 w-3.5" aria-hidden />Open files</button>
-      {documents.length ? (
+      {documents.length || workspaceMenu ? (
         <details className="ln-pw-doc-menu" ref={menu}>
           <summary aria-label="All open files"><MoreHorizontal className="h-4 w-4" aria-hidden /></summary>
           <div>
             {documents.map((document) => <button key={document.key} type="button" data-active={document.key === activeKey || undefined} data-i18n-ignore onClick={() => { onChoose(document.key); closeMenu(); }}>{document.name}</button>)}
             {activeKey && documents.length > 1 ? <button type="button" onClick={() => { onClose(documents.filter((document) => document.key !== activeKey).map((document) => document.key)); closeMenu(); }}>Close the other tabs</button> : null}
-            <button type="button" onClick={() => { onCloseAll(); closeMenu(); }}>Close all tabs</button>
+            {documents.length ? <button type="button" onClick={() => { onCloseAll(); closeMenu(); }}>Close all tabs</button> : null}
+            {workspaceMenu ? <>{documents.length ? <hr /> : null}<div className="ln-pw-doc-menu-extra" onClick={closeMenu}>{workspaceMenu}</div></> : null}
           </div>
         </details>
       ) : null}

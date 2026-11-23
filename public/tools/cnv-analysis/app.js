@@ -45,6 +45,8 @@
   var REGISTRATION_STORAGE_KEY = "cnv-analysis-registration-presets-v1";
   var REGISTRATION_RECORDS_STORAGE_KEY = "cnv-analysis-registration-records-v1";
   var LAST_SESSION_STORAGE_KEY = "cnv-analysis-last-session-v1";
+  // Inside LabNest the record or tool-file tab keeps the session, so the standalone page's own recovery copy is left alone.
+  var hostedByLabNest = window.parent !== window;
   var REAGENT_BATCHES_STORAGE_KEY = "cnv-analysis-reagent-batches-v1";
   var registrationSaveTimer;
   var selectedBatchIds = {};
@@ -255,6 +257,7 @@
 
   function clearSessionRecovery() {
     clearTimeout(registrationSaveTimer);
+    if (hostedByLabNest) return;
     try { localStorage.removeItem(LAST_SESSION_STORAGE_KEY); }
     catch (error) { toast("无法清除浏览器中的上次记录，请检查浏览器存储设置。"); }
   }
@@ -294,7 +297,7 @@
     try {
       localStorage.setItem(REGISTRATION_RECORDS_STORAGE_KEY, JSON.stringify(records));
       // Keep one input snapshot for refresh recovery; results are recalculated, not duplicated.
-      localStorage.setItem(LAST_SESSION_STORAGE_KEY, JSON.stringify(Object.assign({}, record, {
+      if (!hostedByLabNest) localStorage.setItem(LAST_SESSION_STORAGE_KEY, JSON.stringify(Object.assign({}, record, {
         fileName: state.fileName, fileFingerprint: state.fileFingerprint, sheetName: state.sheetName,
         parsed: state.parsed
       })));
@@ -1592,7 +1595,8 @@
   /** Runs inside a LabNest record: the record holds the session, and saved figures and tables go back to it. */
   function connectRecord() {
     if (window.parent === window) return false;
-    var protocol = "labnest-tool-v1", session = "", changeTimer = 0;
+    // fileMode: a LabNest tool-file tab, which also needs to hear that the data was removed (an empty state).
+    var protocol = "labnest-tool-v1", session = "", changeTimer = 0, fileMode = false;
     function send(message) { window.parent.postMessage(Object.assign({ protocol: protocol, sessionId: session }, message), window.location.origin); }
     function recordState() {
       if (!state.parsed) return null;
@@ -1658,13 +1662,14 @@
     }
     function changed() {
       clearTimeout(changeTimer);
-      changeTimer = setTimeout(function () { if (session && state.parsed) send({ type: "DRAFT_CHANGED", state: recordState() }); }, 500);
+      changeTimer = setTimeout(function () { if (session && (state.parsed || fileMode)) send({ type: "DRAFT_CHANGED", state: recordState() }); }, 500);
     }
     window.addEventListener("message", function (event) {
       if (event.origin !== window.location.origin || event.source !== window.parent || !event.data || event.data.protocol !== protocol) return;
       var message = event.data;
       if (message.type === "CONTEXT_INIT") {
         session = message.sessionId;
+        fileMode = message.mode === "file";
         document.documentElement.dataset.labnestEmbedded = "true";
         try { if (message.state) restoreRecord(message.state); send({ type: "CONTEXT_READY" }); }
         catch (error) { send({ type: "SAVE_ERROR", error: error.message || "方案读取失败" }); }
@@ -1679,6 +1684,8 @@
     });
     document.addEventListener("input", changed, true);
     document.addEventListener("change", changed, true);
+    // Buttons change the analysis too (remove the file, start the analysis, pick batches); the host ignores repeats.
+    document.addEventListener("click", changed, true);
     send({ type: "TOOL_READY" });
     return true;
   }

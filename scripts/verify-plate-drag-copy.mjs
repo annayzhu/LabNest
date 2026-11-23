@@ -127,6 +127,8 @@ async function minFontAndOverflow(frame) {
 // ---------- qPCR plate layout ----------
 {
   await resize(1440, 900);
+  // The tool page brings back this device's open tabs; these checks start from an empty tool.
+  await page.evaluate(() => new Promise((resolve) => { const request = indexedDB.deleteDatabase('labnest-tool-tabs'); request.onsuccess = request.onerror = request.onblocked = () => resolve(); }));
   await page.goto(`${base}/tools/qpcr-plate-layout`);
   const frame = page.frameLocator('iframe').first();
   await frame.getByRole('button', { name: '载入示例', exact: true }).click();
@@ -261,6 +263,8 @@ async function minFontAndOverflow(frame) {
 // ---------- qPCR planner: 384-well plate ----------
 {
   await resize(1440, 900);
+  // The tool page brings back this device's open tabs; these checks start from an empty tool.
+  await page.evaluate(() => new Promise((resolve) => { const request = indexedDB.deleteDatabase('labnest-tool-tabs'); request.onsuccess = request.onerror = request.onblocked = () => resolve(); }));
   await page.goto(`${base}/tools/qpcr-plate-layout`);
   const frame = page.frameLocator('iframe').first();
   // Loading the example resets the plate type, so pick 384 afterwards.

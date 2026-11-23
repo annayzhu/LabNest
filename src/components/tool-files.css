@@ -1,0 +1,47 @@
+/* Tool page with tabs (ToolFileWorkspace): one row with the tool, its open files and the file actions; the tool fills the rest. */
+.ln-tool-files-bar { align-items: flex-end; border-bottom: 1px solid var(--hairline); display: flex; flex: none; gap: 0.5rem; padding: 0.375rem 0.75rem 0; }
+.ln-tool-files-tool { align-items: center; align-self: center; color: var(--ink); display: inline-flex; flex: none; font-size: 14px; font-weight: 600; gap: 0.375rem; padding-bottom: 0.375rem; }
+.ln-tool-files-tabs { align-items: flex-end; display: flex; flex: 1 1 auto; gap: 0.25rem; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.ln-tool-files-tab { align-items: center; background: var(--warm); border: 1px solid var(--hairline); border-bottom: 0; border-radius: var(--ln-radius-control-md) var(--ln-radius-control-md) 0 0; color: var(--muted); display: flex; flex: none; font-size: 13px; }
+.ln-tool-files-tab[data-active] { background: var(--surface); box-shadow: 0 1px 0 var(--surface); color: var(--ink); font-weight: 600; }
+.ln-tool-files-tab > button[role="tab"] { align-items: center; display: flex; flex: 1 1 auto; gap: 0.375rem; min-height: 2rem; min-width: 0; padding: 0.25rem 0.25rem 0.25rem 0.625rem; text-align: left; }
+.ln-tool-files-tab > button[role="tab"] > span:first-child { line-height: 1.25; white-space: nowrap; }
+.ln-tool-files-dot { background: var(--clay); border-radius: 999px; flex: none; height: 0.5rem; width: 0.5rem; }
+.ln-tool-files-close { border-radius: 4px; color: var(--muted); flex: none; margin-right: 0.25rem; padding: 0.25rem; }
+.ln-tool-files-close svg { height: 0.75rem; width: 0.75rem; }
+.ln-tool-files-close:hover { background: var(--hairline); color: var(--ink); }
+.ln-tool-files-new { align-items: center; align-self: center; color: var(--moss); display: inline-flex; flex: none; font-size: 13px; font-weight: 500; gap: 0.25rem; padding: 0.25rem 0.5rem 0.5rem; }
+.ln-tool-files-new svg { height: 0.875rem; width: 0.875rem; }
+.ln-tool-files-actions { align-items: center; align-self: center; display: flex; flex: none; gap: 0.375rem; padding-bottom: 0.375rem; }
+.ln-tool-files-menu { position: relative; }
+.ln-tool-files-menu > summary { border-radius: var(--ln-radius-control-md); color: var(--muted); cursor: pointer; display: grid; height: var(--ln-control-height-sm); list-style: none; place-items: center; width: var(--ln-control-height-sm); }
+.ln-tool-files-menu > summary:hover { background: var(--stone); color: var(--ink); }
+.ln-tool-files-menu > summary::-webkit-details-marker { display: none; }
+.ln-tool-files-menu > summary svg { height: 1rem; width: 1rem; }
+.ln-tool-files-menu > div { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--ln-radius-control-md); box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 14%, transparent); display: grid; min-width: 13rem; padding: 0.25rem; position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 30; }
+.ln-tool-files-menu > div > :is(button, a) { align-items: center; border-radius: 4px; color: var(--ink); display: flex; font-size: 13px; gap: 0.5rem; padding: 0.4rem 0.5rem; text-align: left; }
+.ln-tool-files-menu > div > :is(button, a):hover { background: var(--warm); }
+.ln-tool-files-menu > div > button[data-active] { font-weight: 600; }
+.ln-tool-files-menu > div > button > span[data-i18n-ignore] { overflow-wrap: anywhere; }
+.ln-tool-files-menu-heading { color: var(--muted); font-size: 12px; padding: 0.25rem 0.5rem 0; }
+.ln-tool-files-menu > div > hr { border: 0; border-top: 1px solid var(--hairline); margin: 0.25rem 0; }
+.ln-tool-files-menu > div { max-height: min(70vh, 32rem); overflow: auto; max-width: min(24rem, 90vw); }
+.ln-tool-files-menu > div svg { color: var(--muted); height: 0.875rem; width: 0.875rem; }
+.ln-tool-files-notice { color: var(--muted); font-size: 12px; max-width: 16rem; overflow-wrap: anywhere; text-align: right; }
+.ln-tool-files-notice:empty { display: none; }
+.ln-tool-files-frames { display: flex; flex: 1 1 auto; min-height: 0; }
+.ln-tool-files-frames > iframe { background: white; border: 0; display: block; flex: 1 1 auto; min-height: 0; width: 100%; }
+.ln-tool-files-frames > iframe[hidden] { display: none; }
+.ln-tool-files-rows { display: grid; gap: 0.125rem; list-style: none; margin: 0.75rem 0 0; max-height: min(60vh, 32rem); overflow: auto; padding: 0; }
+.ln-tool-files-rows > li { align-items: center; border-radius: var(--ln-radius-control-md); display: flex; gap: 0.25rem; }
+.ln-tool-files-rows > li:hover { background: var(--warm); }
+.ln-tool-files-row-open { display: grid; flex: 1 1 auto; gap: 0.125rem; min-width: 0; padding: 0.5rem; text-align: left; }
+.ln-tool-files-row-open strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.ln-tool-files-row-open span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 743px) {
+  .ln-tool-files-bar { flex-wrap: wrap; padding-top: 0.25rem; }
+  .ln-tool-files-tool > span { display: none; }
+  .ln-tool-files-tabs { order: 3; flex-basis: 100%; }
+  .ln-tool-files-actions { margin-left: auto; }
+}
+@media print { .ln-tool-files-bar { display: none; } }

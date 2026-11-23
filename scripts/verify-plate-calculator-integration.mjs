@@ -73,10 +73,10 @@ for(const [engine,type] of Object.entries(process.env.PLATE_BROWSER==='chromium'
    const catalogPage=await context.newPage();
    catalogPage.on('pageerror',e=>errors.push(e.message));
    await catalogPage.goto(`${base}/tools`,{waitUntil:'networkidle'});
-   const launch=catalogPage.locator('a[href*="/tools/free-plate-layout/index.html"]').first();
-   assert(await launch.count(),'Tools must expose the planner');const href=await launch.getAttribute('href');assert(href.includes('v=20261009-unified-release'));
-   // Follow exactly the link exposed by Tools in an isolated browser context.
-   await page.goto(new URL(href,base).href,{waitUntil:'networkidle'});
+   const launch=catalogPage.locator('a[href="/tools/free-plate-layout"]').first();
+   assert(await launch.count(),'Tools must expose the planner page with tabs');
+   // Tools opens the planner in a tab of that page; the calculator checks below drive the planner itself.
+   await page.goto(`${base}/tools/free-plate-layout/index.html`,{waitUntil:'networkidle'});
    let f=await open(page);await recipe(f,24);
    // Drawer Master Mix must route to the same host editor, not a second form.
    await page.locator('#liquidDrawer [data-liquid-module="reaction"]').click();

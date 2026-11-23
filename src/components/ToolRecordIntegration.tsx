@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from './I18nProvider';
 import { ToolEditContext, type ToolOpener } from './ToolOutput';
 import { Button } from './ui/Button';
+import { RecordToolFiles } from './RecordToolFiles';
 import type { ScientificDocument } from '@/lib/scientific-document';
 import { toolEmbed, toolFrameSource, type EmbeddedToolId } from '@/lib/tool-embeds';
 import { freshToolDraft, recordTables, type ToolOutputBlock, type ToolOwner } from '@/lib/tool-workflow';
@@ -357,7 +358,10 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
         }
         catch {
             setError('布局读取失败，请重试');
-        } }}><option value="">{tr('选用研究计划布局', 'Use a research plan layout')}</option>{launch.planLayouts.map((item, index) => <option key={item.id} value={item.id}>{tr('布局', 'Layout')} {index + 1} · {tr('修订', 'rev')} {item.revision}</option>)}</select> : null}<span role="status" className="text-xs text-muted">{status}</span>{launch.mappingConfirmed === false ? <label className="text-xs"><input type="checkbox" onChange={() => setLaunch({ ...launch, mappingConfirmed: true })}/> {tr('已核对左侧样本与当前实验一致', 'Samples on the left match this experiment')}</label> : null}<Button type="button" variant="primary" disabled={!ready || busy || launch.mappingConfirmed === false} onClick={() => { setBusy(true); iframe.current?.contentWindow?.postMessage({ protocol: 'labnest-tool-v1', type: 'REQUEST_OUTPUT', sessionId: launch.id }, toolOrigin(launch)); }}>{busy ? tr('正在保存…', 'Saving…') : saveLabel(launch.toolId, launch.owner.ownerType)}</Button></header>
+        } }}><option value="">{tr('选用研究计划布局', 'Use a research plan layout')}</option>{launch.planLayouts.map((item, index) => <option key={item.id} value={item.id}>{tr('布局', 'Layout')} {index + 1} · {tr('修订', 'rev')} {item.revision}</option>)}</select> : null}<RecordToolFiles toolId={launch.toolId} zh={locale === 'zh'} canStart={!launch.baseRevision} currentState={() => { try { return lastDraft.current ? JSON.parse(lastDraft.current) : launch.state; } catch { return launch.state; } }} onStart={(state) => {
+            setLaunch({ ...launch, state, mappingConfirmed: !launch.samples.length });
+            iframe.current?.contentWindow?.postMessage({ protocol: 'labnest-tool-v1', type: 'CONTEXT_INIT', sessionId: launch.id, state, samples: launch.samples, layouts: launch.layouts, datasets: launch.datasets, title, language: locale }, location.origin);
+        }}/><span role="status" className="text-xs text-muted">{status}</span>{launch.mappingConfirmed === false ? <label className="text-xs"><input type="checkbox" onChange={() => setLaunch({ ...launch, mappingConfirmed: true })}/> {tr('已核对左侧样本与当前实验一致', 'Samples on the left match this experiment')}</label> : null}<Button type="button" variant="primary" disabled={!ready || busy || launch.mappingConfirmed === false} onClick={() => { setBusy(true); iframe.current?.contentWindow?.postMessage({ protocol: 'labnest-tool-v1', type: 'REQUEST_OUTPUT', sessionId: launch.id }, toolOrigin(launch)); }}>{busy ? tr('正在保存…', 'Saving…') : saveLabel(launch.toolId, launch.owner.ownerType)}</Button></header>
     {error ? <div role="alert" className="tool-save-error">{error}{conflict ? <Button type="button" onClick={() => { setLaunch({ ...launch, forkFromId: launch.artifactId, artifactId: newClientMutationId(), baseRevision: 0, submissionId: newClientMutationId() }); setConflict(false); setError(''); }}>{tr('另存为新版本', 'Save as a new version')}</Button> : null}</div> : null}
     <iframe ref={iframe} title={embed?.label ?? launch.toolId} src={embed ? toolFrameSource(embed, launch.id, locale, launch.externalUrl) : undefined} allow="clipboard-write"/>
   </dialog>, window.document.body) : null}</ToolEditContext.Provider>;

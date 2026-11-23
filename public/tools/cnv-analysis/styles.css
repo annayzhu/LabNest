@@ -520,6 +520,8 @@ td.is-number { font-variant-numeric: tabular-nums; text-align: right; }
 html[data-labnest-embedded] .hero, html[data-labnest-embedded] .site-footer, html[data-labnest-embedded] footer { display: none; }
 html[data-labnest-embedded] .shell { width: 100%; max-width: none; margin: 0; padding: 12px 16px 32px; }
 html[data-labnest-embedded] .notice--ruo { display: none; }
+/* Inside LabNest the host saves and reopens the whole analysis, so the export-only JSON is not offered. */
+html[data-labnest-embedded] #export-json { display: none; }
 
 /* Inside a LabNest page the host names the tool; the banner would repeat it. */
 /* Hidden on screen inside LabNest (the host names the tool); the printed report keeps its title and version. */

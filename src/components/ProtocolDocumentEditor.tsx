@@ -1,4 +1,6 @@
 "use client";
+
+import { useChatFields } from "./side-chat/Session";
 import type { MixProposal } from "@/lib/protocol-mix";
 
 import { useActionState, useMemo, useState } from "react";
@@ -83,6 +85,7 @@ export function ProtocolDocumentEditor({
   const [document, setDocument] = useState(initialDocument);
   const [canonicalTitle, setCanonicalTitle] = useState(protocol.canonicalTitle);
   const [state, formAction, pending] = useActionState(action, initialState);
+  useChatFields({ title: [canonicalTitle, setCanonicalTitle] }, pending);
   const [scope, setScope] = useState(protocol.scope);
   const [projectId, setProjectId] = useState(protocol.projectId ?? "");
   const [codeSuffix, setCodeSuffix] = useState(protocol.suggestedCodeSuffix ?? "");

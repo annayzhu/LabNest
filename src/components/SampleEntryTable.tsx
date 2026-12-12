@@ -1,5 +1,7 @@
 "use client";
 
+import { useChatTarget } from "./side-chat/Session";
+
 import { memo, useCallback, useMemo, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardPaste, FileUp, ListPlus, MapPin, Plus, Table2, Trash2 } from "lucide-react";
@@ -79,6 +81,12 @@ export function SampleEntryTable({ types, locations, occupied, projects, initial
     });
     setProblems(new Map());
   };
+
+  useChatTarget(busy || imported ? [] : ["sampleTable"], (_, table) => {
+    if (!table) return;
+    setImported({ headers: table.headers, rows: table.rows, columns: mapSampleHeaders(table.headers, fieldType?.fields) });
+    setPanel("paste");
+  });
 
   function readTable(text: string, delimiter = "\t") {
     const cells = parseSpreadsheetClipboard(text, delimiter).filter((row) => row.some((cell) => cell.trim()));

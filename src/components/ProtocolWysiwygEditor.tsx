@@ -1,4 +1,6 @@
 "use client";
+
+import { useChatSections } from "./side-chat/useChatSections";
 import { documentScriptMarks } from "@/lib/tiptap-document-extensions";
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
@@ -371,6 +373,7 @@ export function ProtocolWysiwygEditor({ document, onChange, actionsHostId, uploa
       onChangeRef.current(serialize(nextEditor.getJSON()));
     },
   });
+  useChatSections(editor, "protocol", ["description", "purpose", "background", "material"]);
   useLayoutEffect(() => { editorRef.current = editor; }, [editor]);
   useDocumentMediaUploads(editor, uploadDraftId);
 

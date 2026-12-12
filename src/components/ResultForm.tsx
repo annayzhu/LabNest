@@ -1,5 +1,7 @@
 "use client";
 
+import { useChatFields } from "./side-chat/Session";
+
 import { savedToolDraftForm } from "@/lib/tool-workflow";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -75,6 +77,7 @@ export function ResultForm({ action, experiments, resultTypes, quickEntries = []
   const searchParams = useSearchParams();
   const [experimentId, setExperimentId] = useState(initial.experimentId ?? "");
   const [title, setTitle] = useState(initial.title ?? "");
+  const [analysisMethod, setAnalysisMethod] = useState(initial.analysisMethod ?? "");
   const [resultType, setResultType] = useState(initial.resultType ?? resultTypes[0]?.label ?? "");
   const [sourceType, setSourceType] = useState(initial.sourceType ?? "manual");
   const [recordStatus, setRecordStatus] = useState(initial.recordStatus ?? "draft");
@@ -84,6 +87,10 @@ export function ResultForm({ action, experiments, resultTypes, quickEntries = []
   const initialTemplate = useMemo(() => initial.templateKey && initial.templateSnapshotJson && typeof initial.templateSnapshotJson === "object" && Object.keys(initial.templateSnapshotJson as object).length ? normalizeResultTemplate(initial.templateSnapshotJson) : undefined, [initial.templateKey, initial.templateSnapshotJson]);
   const template = useMemo(() => availableModules.length ? buildExperimentResultReportTemplate(availableModules, selectedModuleIds) : initialTemplate, [availableModules, initialTemplate, selectedModuleIds]);
   const hasTemplate = Boolean(template);
+  useChatFields({ title: [title, setTitle], analysisMethod: [analysisMethod, method => {
+    setAnalysisMethod(method);
+    if (!initial.id && !hasTemplate && sourceType === "manual") setSourceType("analysis");
+  }] }, pending);
   const ambiguousTemplate = Boolean(template && resultTemplateHasDuplicateKeys(template));
   const [templateValues, setTemplateValues] = useState<Record<string, unknown>>(() => normalizeResultValues(initial.valuesJson));
   const [datasetValues, setDatasetValues] = useState(() => resultDatasetValuesFromResultValues(initial.valuesJson));
@@ -157,7 +164,7 @@ export function ResultForm({ action, experiments, resultTypes, quickEntries = []
         <Disclosure title="类型与来源" summary={`${resultType || template?.result_type || "measurement"} · ${sourceType || "manual"}`}>
           {hasTemplate ? <label className="min-w-0"><span className={formLabelClass}>结果类型 · 由模板锁定</span><input readOnly name="resultType" value={resultType || template?.result_type || "measurement"} className={`${formInputClass} bg-stone/50`} /></label> : <ResultTypePicker initialTypes={resultTypes} value={resultType} onChange={setResultType} />}
           {hasTemplate ? <label className="min-w-0"><span className={formLabelClass}>来源 · 已锁定</span><input readOnly name="sourceType" value={sourceType || "protocol_template"} className={`${formInputClass} bg-stone/50`} /></label> : <label className="min-w-0"><span className={formLabelClass}>来源</span><select name="sourceType" value={sourceType} onChange={(event) => setSourceType(event.target.value)} className={formInputClass}><option value="manual">Manual</option><option value="file_import">File import</option><option value="tool">External tool</option><option value="analysis">Analysis</option></select></label>}
-          <label className="min-w-0"><span className={formLabelClass}>分析方法 / 软件</span><input name="analysisMethod" defaultValue={initial.analysisMethod ?? ""} placeholder="方法、版本、参数或工具" className={formInputClass} /></label>
+          <label className="min-w-0"><span className={formLabelClass}>分析方法 / 软件</span><input name="analysisMethod" value={analysisMethod} onChange={event => setAnalysisMethod(event.target.value)} placeholder="方法、版本、参数或工具" className={formInputClass} /></label>
         </Disclosure>
         <Disclosure title="状态与质控" summary={`${recordStatus} · ${qualityStatus}`}>
           <StatusRadioGroup label="记录状态" name="recordStatus" options={recordStatusOptions} value={recordStatus} onValueChange={setRecordStatus} required optionsClassName="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&>label]:px-2 [&>label>span]:min-w-0 [&>label>span]:break-words" />

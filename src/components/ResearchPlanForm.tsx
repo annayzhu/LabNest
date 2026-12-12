@@ -1,5 +1,7 @@
 "use client";
 
+import { useChatFields } from "./side-chat/Session";
+
 import { savedToolDraftForm } from "@/lib/tool-workflow";
 import { useActionState, useEffect, useId, useState } from "react";
 import { ScientificDocumentEditor } from "@/components/ScientificDocumentEditor";
@@ -60,6 +62,7 @@ export function ResearchPlanForm({
   const [objective, setObjective] = useState(initial.objective ?? "");
   const [hypothesis, setHypothesis] = useState(initial.hypothesis ?? "");
   const [rationale, setRationale] = useState(initial.rationale ?? "");
+  useChatFields({ title: [title, setTitle], objective: [objective, setObjective], hypothesis: [hypothesis, setHypothesis], rationale: [rationale, setRationale] }, pending);
   const [restoredProtocols,setRestoredProtocols]=useState<string[]|undefined>();
   const [restoredPrimary,setRestoredPrimary]=useState<string|undefined>();
   useEffect(()=>{try{const saved=savedToolDraftForm(`labnest:tool-record:research_plan:${initial.id ?? new URLSearchParams(location.search).get('toolDraft')}`,initial.updatedAt,Boolean(initial.id)) as Record<string,any>|undefined;if(!saved)return;

@@ -1,3 +1,4 @@
+import { SideChatReview } from "./side-chat/Review";
 import { ContextPropertiesProvider } from "./ContextProperties";
 import { readAISettings } from "@/lib/ai-settings";
 import { pendingSuggestionEntries } from "@/lib/entry-suggestions";
@@ -19,6 +20,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
         <div className="app-shell-content min-w-0 flex-1 pb-28 tablet:pb-0">
           <TopBar />
           <main className="app-shell-main w-full min-w-0 overflow-x-clip px-4 py-4 md:px-5 md:py-5">
+            <SideChatReview />
             {children}
           </main>
         </div>

@@ -1,3 +1,4 @@
+import { AiStatusProvider } from "@/components/AiAssistant";
 import { notFound } from "next/navigation";
 import { labToolManifest } from "@/lib/tool-manifest";
 import { ToolFileWorkspace } from "@/components/ToolFileWorkspace";
@@ -9,5 +10,5 @@ export default async function Page({ params }: { params: Promise<{ toolId: strin
   const { toolId } = await params;
   if (!labToolManifest.some(item => item.id === toolId) || !(toolId in embeddedIcons)) notFound();
   const Icon = embeddedIcons[toolId as EmbeddedId];
-  return <ToolFileWorkspace toolId={toolId as EmbeddedId} icon={<Icon className="h-5 w-5 shrink-0 text-moss" strokeWidth={1.7} aria-hidden />} />;
+  return <AiStatusProvider><ToolFileWorkspace toolId={toolId as EmbeddedId} icon={<Icon className="h-5 w-5 shrink-0 text-moss" strokeWidth={1.7} aria-hidden />} /></AiStatusProvider>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useChatFields } from "./side-chat/Session";
+
+import { useActionState, useState } from "react";
 import { formInputClass, formLabelClass, formTextareaClass } from "@/components/forms";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -26,6 +28,11 @@ export function ProjectForm({
 }) {
   const [state, formAction, pending] = useActionState(action, initialState);
 
+  const [name, setName] = useState(initial.name ?? "");
+  const [description, setDescription] = useState(initial.description ?? "");
+  const [tags, setTags] = useState((initial.tags ?? []).join(", "));
+  useChatFields({ name: [name, setName], description: [description, setDescription], tags: [tags, setTags] }, pending);
+
   return (
     <form action={formAction} className="space-y-5">
       {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
@@ -34,7 +41,7 @@ export function ProjectForm({
         <CardBody className="grid gap-4 md:grid-cols-2">
           <label className="md:col-span-2">
             <span className={formLabelClass}>Project name</span>
-            <input required name="name" defaultValue={initial.name ?? ""} maxLength={180} className={formInputClass} />
+            <input required name="name" value={name} onChange={e => setName(e.target.value)} maxLength={180} className={formInputClass} />
           </label>
           <StatusRadioGroup
             label="Status"
@@ -45,11 +52,11 @@ export function ProjectForm({
           />
           <label>
             <TagFieldLabel />
-            <input name="tags" defaultValue={(initial.tags ?? []).join(", ")} placeholder="RNA, qPCR, imaging" className={formInputClass} />
+            <input name="tags" value={tags} onChange={e => setTags(e.target.value)} placeholder="RNA, qPCR, imaging" className={formInputClass} />
           </label>
           <label className="md:col-span-2">
             <span className={formLabelClass}>Description and scientific objective</span>
-            <textarea name="description" defaultValue={initial.description ?? ""} maxLength={10000} className={formTextareaClass} />
+            <textarea name="description" value={description} onChange={e => setDescription(e.target.value)} maxLength={10000} className={formTextareaClass} />
           </label>
         </CardBody>
       </Card>

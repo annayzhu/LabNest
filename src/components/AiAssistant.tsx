@@ -1,9 +1,13 @@
 'use client';
 
+import { useI18n } from './I18nProvider';
+import { SideChat } from './side-chat/SideChat';
+import { useSideChat } from './side-chat/Session';
+import { useContextProperties } from './ContextProperties';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CheckCircle2, Circle, ClipboardList, FileSearch, Info, NotebookPen, RefreshCw, Settings, Sparkles, Target, X, type LucideIcon } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { CheckCircle2, Circle, ClipboardList, FileSearch, Info, NotebookPen, RefreshCw, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { createContext, useCallback, useContext, useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { aiPlaces, aiSetupSteps, aiState, type AiPlace, type AiState } from '@/lib/ai-readiness';
 import type { AISettingsView } from '@/lib/ai-settings';
@@ -36,10 +40,11 @@ const AiStatusContext = createContext<AiStatus | null>(null);
 /** One read of the AI settings per page, shared by every AI button, the top-bar trigger and the AI 助手 panel. */
 export function AiStatusProvider({ initial, pending = [], children }: { initial?: AISettingsView; pending?: PendingSuggestions[]; children: ReactNode }) {
   const settings = useAISettings(initial);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const openPanel = useCallback(() => setPanelOpen(true), []);
-  const closePanel = useCallback(() => setPanelOpen(false), []);
-  const togglePanel = useCallback(() => setPanelOpen(open => !open), []);
+  const { open: panelOpen, setOpen: setPanelOpen } = useSideChat();
+  const select = useContextProperties()?.select;
+  const openPanel = useCallback(() => { select?.(null); setPanelOpen(true); }, [select, setPanelOpen]);
+  const closePanel = useCallback(() => setPanelOpen(false), [setPanelOpen]);
+  const togglePanel = useCallback(() => { if (!panelOpen) select?.(null); setPanelOpen(open => !open); }, [panelOpen, select, setPanelOpen]);
   const state = aiState(settings.saved, settings.error);
   const waiting = pending.reduce((total, entry) => total + entry.count, 0);
   return <AiStatusContext.Provider value={{ ...settings, state, ready: state === 'ready', enabled: state === 'ready' || state === 'incomplete', vision: state !== 'error' && Boolean(settings.saved?.vision.ready), pending, waiting, panelOpen, openPanel, closePanel, togglePanel }}>
@@ -67,7 +72,7 @@ export function AiButton({ needs = 'model', variant = 'ai', ...props }: AiButton
   const ai = useAiStatus();
   if (needs === 'switch' ? ai.enabled : needs === 'vision' ? ai.vision : ai.ready) return <Button variant={variant} {...props} />;
   const title = ai.state === 'checking' ? 'Reading AI settings…' : needs === 'vision' && ai.ready ? 'No service reads pictures yet: click to see how to set one up' : 'AI is off: click to see how to set it up';
-  return <Button {...props} type="button" variant="ai-off" disabled={false} aria-busy={undefined} aria-haspopup="dialog" data-ai-off title={title} onClick={ai.openPanel} />;
+  return <Button {...props} type="button" variant="ai-off" disabled={false} aria-busy={undefined} aria-controls="ai-assistant-panel" aria-expanded={ai.panelOpen} data-ai-off title={title} onClick={ai.openPanel} />;
 }
 
 /** An entry into a tool that also works without AI: in the AI color when AI is ready, quiet gray otherwise; it always opens. */
@@ -91,60 +96,15 @@ export function AiAssistantButton({ large }: { large?: boolean }) {
 
 const placeIcons: Record<AiPlace['key'], LucideIcon> = { recognize: FileSearch, design: Target, entry: NotebookPen, workbench: ClipboardList };
 
-/**
- * LabNest's AI 助手: what AI can do, where, and how to switch it on. There is no chat box: LabNest has no general
- * assistant, only AI buttons in the pages that use a model.
- */
 function AiAssistantPanel() {
   const ai = useAiStatus();
   const { panelOpen, closePanel } = ai;
   const pathname = usePathname();
-  const panel = useRef<HTMLElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const titleId = useId();
-
-  useEffect(() => {
-    if (!panelOpen) return;
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panel.current?.focus();
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { closePanel(); opener.current?.focus(); } };
-    // A press outside closes it, except on a trigger, which toggles it itself.
-    const outside = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node) || panel.current?.contains(target) || (target instanceof Element && target.closest('.ln-ai-trigger'))) return;
-      closePanel();
-    };
-    document.addEventListener('keydown', escape);
-    document.addEventListener('pointerdown', outside);
-    return () => { document.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside); };
-  }, [panelOpen, closePanel]);
-
   if (!panelOpen) return null;
-  const service = ai.saved?.availability;
-  const hello: Record<AiState, [string, string]> = {
-    ready: ['AI is ready', `Default service: ${service?.providerName ?? 'model'}${service?.model && service.model !== service.providerName ? ` · ${service.model}` : ''}. Use the AI buttons in the places below.`],
-    off: ['AI is not on yet', 'Once it is on, the AI buttons in the places below work. Protocols, calculations and runs do not need AI and work as usual.'],
-    incomplete: ['AI is on, one step to go', service?.reason ?? 'The default service is not set up yet.'],
-    checking: ['Reading AI settings…', ''],
-    error: ['Cannot read AI settings', ai.error ?? ''],
-  };
-  const [title, line] = hello[ai.state];
-  return <section ref={panel} id="ai-assistant-panel" className="ln-ai-panel" role="dialog" aria-modal="false" aria-labelledby={titleId} tabIndex={-1}>
-    <header className="ln-ai-panel-head">
-      <span className="ln-ai-panel-pill"><Sparkles className="h-3.5 w-3.5" aria-hidden />AI assistant</span>
-      <span className="ln-ai-panel-tools">
-        <Link href="/ai" className="ln-ai-panel-tool focus-ring" aria-label="AI settings" title="AI settings" onClick={closePanel}><Settings className="h-4 w-4" aria-hidden /></Link>
-        <button type="button" className="ln-ai-panel-tool focus-ring" aria-label="Close AI assistant" onClick={() => { closePanel(); opener.current?.focus(); }}><X className="h-4 w-4" aria-hidden /></button>
-      </span>
-    </header>
-    <div className="ln-ai-panel-body">
-      <div className="ln-ai-panel-hello">
-        <span className="ln-ai-panel-tile" data-ready={ai.ready || undefined}><Sparkles className="h-5 w-5" aria-hidden /></span>
-        <h2 id={titleId}>{title}</h2>
-        {line ? <p>{line}</p> : null}
-        {ai.state === 'error' ? <Button size="sm" onClick={() => void ai.refresh()}><RefreshCw className="h-4 w-4" aria-hidden />Read again</Button> : null}
-      </div>
-      {ai.pending.length ? <PendingList entries={ai.pending} total={ai.waiting} labelId={`${titleId}-pending`} onPick={closePanel} /> : null}
+  return <SideChat ready={ai.ready} settings={ai.saved} onClose={closePanel}
+    pending={ai.pending.length ? <PendingList entries={ai.pending} total={ai.waiting} labelId={titleId} onPick={closePanel} /> : null}>
+      {ai.state === 'error' ? <Button size="sm" onClick={() => void ai.refresh()}><RefreshCw className="h-4 w-4" aria-hidden />Read again</Button> : null}
       {!ai.ready && ai.saved ? <SetupCard settings={ai.saved} onPick={closePanel} /> : null}
       {ai.ready && !ai.vision && ai.saved ? <VisionNote reason={ai.saved.vision.reason} onPick={closePanel} /> : null}
       <section className="ln-ai-places" aria-labelledby={`${titleId}-places`}>
@@ -162,9 +122,7 @@ function AiAssistantPanel() {
         })}</ul>
         {!ai.ready ? <p className="ln-ai-places-note">Until AI is on, the AI buttons on these pages are gray; everything else works as usual.</p> : null}
       </section>
-    </div>
-    <footer className="ln-ai-panel-foot">Check what AI generates; text is sent to a model only when you click an AI button.</footer>
-  </section>;
+  </SideChat>;
 }
 
 /** Quick entries whose AI suggestions wait for 采纳 or 忽略, each opening the entry at its list. Deciding needs no AI. */
@@ -183,10 +141,11 @@ function PendingList({ entries, total, labelId, onPick }: { entries: PendingSugg
 
 /** AI works, but no service reads pictures yet: what to do, and the way to AI 设置. */
 function VisionNote({ reason, onPick }: { reason?: string; onPick: () => void }) {
-  return <section className="ln-ai-setup" aria-label="识别图片">
-    <h3>识别图片还差一步</h3>
-    <p className="ln-ai-setup-detail">{reason ?? '还没有选择能识别图片的服务。'}</p>
-    <Link href="/ai#vision-provider" className={buttonStyles({ variant: 'ai', size: 'lg', className: 'w-full' })} onClick={onPick}>去 AI 设置</Link>
+  const zh = useI18n().locale === "zh";
+  return <section className="ln-ai-setup" aria-label={zh ? "识别图片" : "Images"}>
+    <h3>{zh ? "识别图片还差一步" : "Set up image recognition"}</h3>
+    <p className="ln-ai-setup-detail">{zh ? (reason ?? '还没有选择能识别图片的服务。') : 'Choose a service that can read images.'}</p>
+    <Link href="/ai#vision-provider" className={buttonStyles({ variant: 'ai', size: 'lg', className: 'w-full' })} onClick={onPick}>{zh ? '去 AI 设置' : 'AI settings'}</Link>
   </section>;
 }
 

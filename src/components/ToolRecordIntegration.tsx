@@ -1,4 +1,5 @@
 'use client';
+import { useChatTarget } from "./side-chat/Session";
 import { newClientMutationId } from '@/lib/client-mutation-id';
 import { plateLayoutsToPlannerBackup } from '@/lib/plate-layout';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -70,6 +71,9 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
     const [newRecordKey,setNewRecordKey]=useState('');
     const [restored, setRestored] = useState(false);
     const edited = useRef(false);
+    // Preserve the native recovery copy without uploading an unconfirmed Copilot preview.
+    const localPreview = useRef(false);
+    useChatTarget(null, () => { localPreview.current = true; });
     const lastDraft = useRef('');
     const refusedAt = useRef(0);
     const draftContext=useRef('');
@@ -80,6 +84,7 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
         const query=new URLSearchParams(location.search);
         const key=(!draftContext.current || draftContext.current===context)?query.get('toolDraft') || newClientMutationId():newClientMutationId();
         draftContext.current=context;query.set('toolDraft',key);history.replaceState(null,'',location.pathname+'?'+query);setNewRecordKey(key);setDraftId('');
+        window.dispatchEvent(new Event('labnest:tool-draft'));
     },[owner.ownerId,owner.ownerType,owner.experimentId,owner.researchPlanId,detached]);
     const storageKey = `labnest:tool-record:${owner.ownerType}:${owner.ownerId ?? newRecordKey}`;
     const formValues = useCallback(() => {const data=new FormData(host.current?.closest('form') ?? undefined);return Object.fromEntries([...new Set(data.keys())].map(key=>[key,data.getAll(key).length>1?data.getAll(key):data.get(key)]));}, []);
@@ -88,6 +93,7 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
         if(detached){setDraftId(id=>id||newClientMutationId());return;}
         let saved: {
             id?: string;
+            localPreview?: boolean;
             document?: ScientificDocument;
             sessions?: Record<string, unknown>;
             form?: Record<string, string>;
@@ -117,6 +123,7 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
                 latest.current.onChange(draft.documentJson);
                 sessions.current = draft.sessionsJson ?? {};
             } }).catch(() => setStatus('草稿暂未同步，请重试'));
+        localPreview.current = Boolean(saved.localPreview);
         try {
             localStorage.setItem(storageKey, JSON.stringify({ ...saved, id }));
         }
@@ -137,7 +144,7 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
                 }
             }
     }, [storageKey,newRecordKey,owner.ownerId,detached]);
-    const persist = useCallback(async (state?: unknown, sessionId?: string) => {
+    const persist = useCallback(async (state?: unknown, sessionId?: string, automatic = false) => {
         if (!draftId)
             return;
         if (sessionId)
@@ -149,11 +156,13 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
             return;
         const current = latest.current;
         const form = formValues();
+        const preview = automatic && localPreview.current;
         let localSaved = true;
         try {
-            localStorage.setItem(storageKey, JSON.stringify({ id: draftId, document: current.document, form, sessions: sessions.current }));
+            localStorage.setItem(storageKey, JSON.stringify({ id: draftId, document: current.document, form, sessions: sessions.current, localPreview: preview }));
         }
         catch {
+            if (preview) { setStatus('本机草稿空间不足'); return; }
             localSaved = false;
             try {
                 localStorage.setItem(storageKey, JSON.stringify({ id: draftId, form, serverOnly: true }));
@@ -161,6 +170,7 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
             catch { }
         }
         setStatus(localSaved ? '已保存草稿' : '正在保存草稿');
+        if (preview) return;
         const response = await fetch('/api/tool-workflow', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId, owner: current.owner, document: current.document, form, sessionId, session: state }) });
         if (!response.ok) {
             setStatus('待同步');
@@ -171,8 +181,8 @@ export function ToolRecordIntegration({ owner, title, document, onChange, onOutp
             setStatus('已保存草稿');
     }, [draftId, storageKey, formValues, detached]);
     useEffect(() => { if (!draftId)
-        return; const timer = setTimeout(() => void persist().catch(() => setStatus('待同步')), 1000); return () => clearTimeout(timer); }, [document, draftId, persist]);
-    useEffect(() => { const form = host.current?.closest('form'); let timer: ReturnType<typeof setTimeout>; const changed = () => { edited.current = true; clearTimeout(timer); timer = setTimeout(() => void persist().catch(() => setStatus('待同步')), 1000); }; form?.addEventListener('input', changed); return () => { clearTimeout(timer); form?.removeEventListener('input', changed); }; }, [persist]);
+        return; const timer = setTimeout(() => void persist(undefined, undefined, true).catch(() => setStatus('待同步')), 1000); return () => clearTimeout(timer); }, [document, draftId, persist]);
+    useEffect(() => { const form = host.current?.closest('form'); let timer: ReturnType<typeof setTimeout>; const changed = () => { edited.current = true; clearTimeout(timer); timer = setTimeout(() => void persist(undefined, undefined, true).catch(() => setStatus('待同步')), 1000); }; form?.addEventListener('input', changed); return () => { clearTimeout(timer); form?.removeEventListener('input', changed); }; }, [persist]);
     const open = useCallback<ToolOpener>(async (block, anchorId, insertionSection, toolId, plate) => {
         setError('');
         setStatus('正在打开');

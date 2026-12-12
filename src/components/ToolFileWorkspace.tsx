@@ -1,5 +1,6 @@
 "use client";
 
+import { AiAssistantButton } from "./AiAssistant";
 import { Download, FolderOpen, MoreHorizontal, Plus, Save, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -273,6 +274,7 @@ export function ToolFileWorkspace({ toolId, icon }: { toolId: ToolFileToolId; ic
           <span className="ln-tool-files-notice" role="status">{notice}</span>
           <Button type="button" size="sm" onClick={() => setListOpen(true)}><FolderOpen className="h-3.5 w-3.5" aria-hidden />{tr("打开", "Open")}</Button>
           <Button type="button" size="sm" variant="primary" disabled={!active} onClick={() => activeKey && void save(activeKey)}><Save className="h-3.5 w-3.5" aria-hidden />{tr("保存", "Save")}</Button>
+          <AiAssistantButton />
           <details className="ln-tool-files-menu" ref={menu}>
             <summary aria-label={tr("更多", "More")}><MoreHorizontal aria-hidden /></summary>
             <div>

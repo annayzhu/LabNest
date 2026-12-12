@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, AlertTriangle, Check, Download, FileCheck2, FileSearch, FileUp, LoaderCircle, Pencil, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { suggestImportColumns } from "@/app/inventory/import/actions";
@@ -157,19 +157,24 @@ function sameTarget(a: EditTarget | null, b: EditTarget) {
  * `columnHelper`: the AI service that can suggest fields for columns the import did not recognise (inventory only);
  * `reason` says why it cannot when it is not ready.
  */
-export function StructuredImportWorkspace({ module, columnHelper }: { module: StructuredModuleKey; columnHelper?: { ready: boolean; reason?: string } }) {
+export function StructuredImportWorkspace({ module, columnHelper, initialReview, onImported }: {
+  module: StructuredModuleKey;
+  columnHelper?: { ready: boolean; reason?: string };
+  initialReview?: { file: File; mapping: Record<string, string> };
+  onImported?: () => void;
+}) {
   const definition = structuredModules[module];
   const router = useRouter();
   const { locale } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const latestRequest = useRef(0);
-  const [file, setFile] = useState<File>();
+  const [file, setFile] = useState<File | undefined>(initialReview?.file);
   const [preview, setPreview] = useState<StructuredImportPreview>();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState<"preview" | "check" | "confirm">();
   const [dragActive, setDragActive] = useState(false);
-  const [columnOverrides, setColumnOverrides] = useState<Record<string, string>>({});
+  const [columnOverrides, setColumnOverrides] = useState<Record<string, string>>(initialReview?.mapping ?? {});
   const [suggestion, setSuggestion] = useState<{ busy: boolean; note?: string }>({ busy: false });
   // Changes made in the preview (Q216–Q219). Nothing is written until the import is confirmed.
   const [edits, setEdits] = useState<ImportRowEdits>(noImportEdits);
@@ -283,6 +288,14 @@ export function StructuredImportWorkspace({ module, columnHelper }: { module: St
     }
   }
 
+  // A side-chat handoff starts at the same validation as the normal Preview button.
+  const firstPreview = useRef(initialReview ? requestPreview : undefined);
+  useEffect(() => {
+    const start = firstPreview.current;
+    firstPreview.current = undefined;
+    if (start) void start({ fresh: true });
+  }, []);
+
   function changeEdits(next: ImportRowEdits) {
     setEdits(next);
     setEditing(null);
@@ -348,6 +361,7 @@ export function StructuredImportWorkspace({ module, columnHelper }: { module: St
       if (payload.errorCode === "IMPORT_CONFIRMATION_CHANGED") throw new Error(locale === "zh" ? "文件、文件名或导入规则已变化，或预览已过期。请重新预览后再导入。" : payload.error);
       if (payload.preview) setPreview(payload.preview);
       if (!response.ok || !payload.result) throw new Error(payload.error ?? "The import could not be completed.");
+      onImported?.();
       router.push(payload.result.href);
       router.refresh();
     } catch (caught) {
@@ -357,7 +371,11 @@ export function StructuredImportWorkspace({ module, columnHelper }: { module: St
 
   return (
     <div className="space-y-4">
-      <Card>
+      {initialReview ? <div className="space-y-2 text-sm text-graphite">
+        <p data-i18n-ignore className="break-all">{initialReview.file.name}</p>
+        {pending === "preview" ? <p role="status">{locale === "zh" ? "正在检查每一行…" : "Checking each row…"}</p> : null}
+        {error ? <p role="alert" className="text-error">{error}</p> : null}
+      </div> : <Card>
         <CardHeader className="flex-wrap" title="Upload and preview" action={<ImportTemplates module={module} />} />
         <CardBody className="space-y-4">
           <div
@@ -404,7 +422,7 @@ export function StructuredImportWorkspace({ module, columnHelper }: { module: St
           {controlledFields.length ? <details className="text-xs text-muted"><summary className="cursor-pointer">{locale === "zh" ? "字段可选值" : "Allowed field values"}</summary><div className="mt-2 space-y-1">{controlledFields.map(field => <p key={field.key}><span>{field.label}</span>: {(field.optionLabels ? Object.values(field.optionLabels) : field.allowedValues ?? []).join(" · ")}</p>)}</div></details> : null}
           {error ? <p role="alert" className="rounded-[var(--ln-radius-control-lg)] border border-error/30 bg-error-surface px-3 py-2 text-sm text-error">{error}</p> : null}
         </CardBody>
-      </Card>
+      </Card>}
 
       {columnHelper && preview && preview.mapping.some((mapping) => !mapping.target) ? (
         <div className="flex flex-wrap items-center gap-3 rounded-[var(--ln-radius-panel)] border border-hairline bg-surface px-4 py-3 text-sm">

@@ -1,4 +1,6 @@
 "use client";
+
+import { useChatFields, useChatTarget } from "./side-chat/Session";
 import { editedEventPrecision, recoveredDraftVersion } from "@/lib/entry-lifecycle";
 
 import { entryTypes, entryTypeLabels } from "@/lib/entry-assignment";
@@ -305,6 +307,16 @@ export function EntryComposer({
   function updateField<K extends keyof EntryComposerFields>(key: K, value: EntryComposerFields[K]) {
     setFields((current) => ({ ...current, [key]: value }));
   }
+
+  useChatFields({ title: [fields.title, title => updateField("title", title)] }, !hydrated || isSubmitting);
+  useChatTarget(hydrated && !isSubmitting ? ["contentMarkdown"] : [], values => {
+    const editor = shownEditor();
+    if (!values.contentMarkdown || !editor) return;
+    const paragraphs = values.contentMarkdown.split(/\r?\n/).map(text => ({
+      type: "paragraph", content: text ? [{ type: "text", text }] : [],
+    }));
+    editor.commands.insertContentAt(editor.state.doc.content.size, paragraphs);
+  });
 
   function shownEditor() {
     const live = [...bodyEditors.current].filter(editor => !editor.isDestroyed);

@@ -1,5 +1,7 @@
 "use client";
 
+import { useChatFields } from "./side-chat/Session";
+
 import { savedToolDraftForm } from "@/lib/tool-workflow";
 import { experimentExecutionDocument } from "@/lib/experiment-document";
 import { ExecutionRecordPreview } from "./ExecutionRecordPreview";
@@ -70,6 +72,7 @@ export function ExperimentForm({ intro, action, plans, protocolVersions = [], in
   const status = statusChoice ?? initial.status ?? "planned";
   const [recordStatus, setRecordStatus] = useState(initial.recordStatus ?? "draft");
   const [purpose, setPurpose] = useState(initial.purpose ?? "");
+  useChatFields({ title: [title, setTitle], purpose: [purpose, setPurpose] }, pending);
   const [customChecklistEnabled, setCustomChecklistEnabled] = useState(false);
   const [restoredProtocols,setRestoredProtocols]=useState<string[]|undefined>();
   useEffect(()=>{try{const saved=savedToolDraftForm(`labnest:tool-record:experiment:${initial.id ?? new URLSearchParams(location.search).get('toolDraft')}`,initial.updatedAt,Boolean(initial.id)) as Record<string,any>|undefined;if(!saved)return;

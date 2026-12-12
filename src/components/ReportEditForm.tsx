@@ -1,5 +1,7 @@
 "use client";
 
+import { useChatFields } from "./side-chat/Session";
+
 import { useActionState, useState } from "react";
 import { ScientificDocumentEditor } from "@/components/ScientificDocumentEditor";
 import { DocumentEditorLayout } from "@/components/DocumentEditorLayout";
@@ -18,6 +20,7 @@ const initialState: FormActionState = {};
 export function ReportEditForm({ action, initial }: { action: FormAction; initial: { id: string; updatedAt?: Date | string; projectId: string; researchPlanId: string | null; projectName: string; researchPlanTitle?: string; title: string; status: string; periodStart: string; periodEnd: string; tags: string[]; document: ScientificDocument } }) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [title, setTitle] = useState(initial.title);
+  useChatFields({ title: [title, setTitle] }, pending);
   const [status, setStatus] = useState(initial.status);
   const [periodStart, setPeriodStart] = useState(initial.periodStart);
   const [periodEnd, setPeriodEnd] = useState(initial.periodEnd);

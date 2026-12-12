@@ -1,3 +1,4 @@
+import { SideChatSession } from "@/components/side-chat/Session";
 import {AppearanceProvider} from "@/components/AppearanceProvider";
 import {appearanceBootstrap} from "@/lib/appearance";
 import {appearanceThemeCssText} from "@/lib/system-theme";
@@ -47,7 +48,7 @@ export default async function RootLayout({
       </head>
       <body className="overflow-x-hidden">
         <TypographyBoot />
-        <I18nProvider initialLocale={locale}><AppearanceProvider>{children}</AppearanceProvider></I18nProvider>
+        <I18nProvider initialLocale={locale}><AppearanceProvider><SideChatSession>{children}</SideChatSession></AppearanceProvider></I18nProvider>
       </body>
     </html>
   );

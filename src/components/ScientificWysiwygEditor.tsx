@@ -1,5 +1,6 @@
 "use client";
 
+import { useChatSections } from "./side-chat/useChatSections";
 import { ToolOutput, ToolEditContext } from "./ToolOutput";
 import { toolInserts } from "./toolInserts";
 import { KeepLineAfterBlocks, focusBelow } from "@/lib/editor-block-line";
@@ -247,6 +248,8 @@ export function ScientificWysiwygEditor({ document, actionsHostId, hiddenSection
       onChangeRef.current(nextDocument);
     },
   });
+  useChatSections(editor, "scientific", document.sections.map(section => section.key)
+    .filter(key => !hiddenSectionKeys.includes(key) && !(days?.runs.length && key === "execution")));
   useEffect(() => {
     // Local typing already lives in the editor; resetting it would move the caret.
     if (document === lastEmittedDocument.current) return;

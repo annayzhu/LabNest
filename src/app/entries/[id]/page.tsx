@@ -109,7 +109,7 @@ export default async function EntryDetailPage({ params, searchParams }: { params
             <DocumentOutlineWorkbench items={[{ id: "entry-preview-content", label: "Record content" }]} className="document-preview-workbench">
             <DocumentCanvas label={entry.title}>
               <header id="entry-preview-content" className="mb-8 border-b border-hairline pb-6">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-muted">Entry · {format(new Date(timelineTimestamp), "yyyy-MM-dd HH:mm")}</p>
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-muted">Entry · {entry.eventTimePrecision === "date" ? timelineTimestamp : format(new Date(timelineTimestamp), "yyyy-MM-dd HH:mm")}</p>
                 <h1 className="document-page-title mt-2 font-serif font-medium leading-tight text-ink">{entry.title}</h1>
               </header>
               <EntryContentView markdown={entry.contentMarkdown ?? entry.body} />

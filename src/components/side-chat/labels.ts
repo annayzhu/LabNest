@@ -12,7 +12,7 @@ export const problems: Record<string, [string, string]> = {
   single: ["每次只能处理一个文件。请先移除当前文件。", "Use one file at a time. Remove the current file first."],
   target: ["页面或可填字段已改变。请在目标页面重新生成。", "This form has changed. Generate a new draft on the target page."],
   review: ["请先确认或取消当前的导入预览。", "Confirm or cancel the current preview first."],
-  schema: ["模型返回了无法核对的字段。请指定目标栏目后重试。", "The reply contains invalid fields. Specify the target fields and retry."],
+  schema: ["没有生成可核对的草稿。请说明要新建哪类记录，或打开对应的编辑页重试。", "No valid draft was returned. Name the record type or try again in its editor."],
   input: ["请检查消息长度、附件格式和表格列名。", "Check the message length, file type and column names."],
   model: ["模型未能完成请求，请检查服务后重试。", "The model request failed. Check the service and retry."],
 };
@@ -25,19 +25,9 @@ export const pages: Record<string, [string, string]> = {
   "research-plans": ["研究方案", "Research plans"], reports: ["报告", "Reports"],
 };
 
-const hints: Record<string, [string, string]> = {
-  inventory: ["把表格里的物品填入库存，供我核对", "Prepare these rows for stock registration"],
-  results: ["汇总各数值列并填写结果", "Summarize the numeric columns and draft the result"],
-  purchases: ["按表格整理采购记录", "Prepare purchase records from this table"],
-  samples: ["将表格填入样本登记页", "Fill the sample form from this table"],
-};
-export function suggestion(page: string, zh: boolean) {
-  return hints[page]?.[zh ? 0 : 1];
-}
-
 export const fieldNames: Record<string, [string, string]> = {
   title: ["标题", "Title"], name: ["名称", "Name"], tags: ["标签", "Tags"],
-  contentMarkdown: ["正文", "Body"], description: ["说明", "Description"], purpose: ["目的", "Purpose"],
+  contentMarkdown: ["正文", "Body"], occurredAt: ["实验日期", "Experiment date"], description: ["说明", "Description"], purpose: ["目的", "Purpose"],
   objective: ["研究目标", "Objective"], hypothesis: ["假设", "Hypothesis"], rationale: ["依据", "Rationale"],
   design: ["研究设计", "Design"], material_methods: ["材料与方法", "Material & methods"],
   acceptance_criteria: ["验收标准", "Acceptance criteria"], constraints: ["限制与依赖", "Constraints"],

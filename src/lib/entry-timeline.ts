@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { enUS, zhCN } from "date-fns/locale";
 import type { AppLocale } from "@/lib/i18n";
 import type { Entry } from "@/lib/types";
@@ -26,6 +26,8 @@ function dateLocale(locale: AppLocale) {
 }
 
 export function formatEntryCardTimestamp(value: string | Date, locale: AppLocale) {
+  if (typeof value === "string" && value.length === 10)
+    return format(parseISO(value), locale === "zh" ? "M月d日 EEEE" : "EEEE, MMM d", { locale: dateLocale(locale) });
   const date = new Date(value);
   return locale === "zh"
     ? format(date, "M月d日 EEEE · HH:mm", { locale: dateLocale(locale) })
@@ -33,6 +35,8 @@ export function formatEntryCardTimestamp(value: string | Date, locale: AppLocale
 }
 
 export function formatEntryDetailTimestamp(value: string | Date, locale: AppLocale) {
+  if (typeof value === "string" && value.length === 10)
+    return format(parseISO(value), locale === "zh" ? "yyyy年M月d日 EEEE" : "EEEE, MMMM d, yyyy", { locale: dateLocale(locale) });
   const date = new Date(value);
   return locale === "zh"
     ? format(date, "yyyy年M月d日 EEEE · HH:mm", { locale: dateLocale(locale) })
@@ -41,7 +45,9 @@ export function formatEntryDetailTimestamp(value: string | Date, locale: AppLoca
 
 /** An explicit experiment date drives the journal; creation stays in the audit history. */
 export function entryTimelineTimestamp(entry: Pick<Entry, "occurredAt" | "createdAt" | "eventTimePrecision">) {
-  return entry.eventTimePrecision === "date" || entry.eventTimePrecision === "datetime"
+  // A calendar date is stored as UTC midnight. Keep the recorded day in every time zone.
+  if (entry.eventTimePrecision === "date") return entry.occurredAt.slice(0, 10);
+  return entry.eventTimePrecision === "datetime"
     ? entry.occurredAt
     : entry.createdAt ?? entry.occurredAt;
 }
@@ -49,11 +55,11 @@ export function entryTimelineTimestamp(entry: Pick<Entry, "occurredAt" | "create
 export function groupEntriesByMonth(entries: Entry[], locale: AppLocale = "en"): EntryMonthGroup[] {
   const groups = new Map<string, EntryMonthGroup>();
   const chronologicalEntries = [...entries].sort((left, right) =>
-    new Date(entryTimelineTimestamp(right)).getTime() - new Date(entryTimelineTimestamp(left)).getTime(),
+    parseISO(entryTimelineTimestamp(right)).getTime() - parseISO(entryTimelineTimestamp(left)).getTime(),
   );
 
   chronologicalEntries.forEach((entry) => {
-    const occurredAt = new Date(entryTimelineTimestamp(entry));
+    const occurredAt = parseISO(entryTimelineTimestamp(entry));
     const key = format(occurredAt, "yyyy-MM");
     const existing = groups.get(key);
 

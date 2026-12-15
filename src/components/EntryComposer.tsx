@@ -1,6 +1,7 @@
 "use client";
 
-import { useChatFields, useChatTarget } from "./side-chat/Session";
+import { useChatTarget, useSideChat } from "./side-chat/Session";
+import type { Values } from "@/lib/copilot/side-chat";
 import { editedEventPrecision, recoveredDraftVersion } from "@/lib/entry-lifecycle";
 
 import { entryTypes, entryTypeLabels } from "@/lib/entry-assignment";
@@ -166,6 +167,22 @@ function initialFields(defaultOccurredAt: string, defaultSource: string, default
 /** An Entry's tool outputs live in its text, so the integration has no document of its own to replace. */
 const ignoreDocument = () => undefined;
 
+/** Only an explicit link in the same chat has both the nonce and the in-memory proposal. */
+function EntryChatHandoff({ id, fill }: { id: string; fill: (values: Values) => boolean }) {
+  const { active, update, setOpen } = useSideChat();
+  const inserted = useRef(false);
+  useEffect(() => {
+    const draft = active.lines.find(line => line.draft?.newEntryId === id)?.draft;
+    if (inserted.current || !draft?.fields || draft.applied || location.pathname + location.search !== draft.route) return;
+    if (!fill(draft.fields)) return;
+    inserted.current = true;
+    update(active.id, tab => ({ ...tab, lines: tab.lines.map(line => line.draft === draft ?
+      { ...line, draft: { ...draft, applied: true } } : line) }));
+    if (matchMedia("(max-width: 1099px)").matches) setOpen(false);
+  }, [active, fill, id, setOpen, update]);
+  return null;
+}
+
 export function EntryComposer({
   projects,
   researchPlans,
@@ -178,6 +195,7 @@ export function EntryComposer({
   defaultExperimentLabel,
   defaultStepLabel,
   mode = "document",
+  chatDraftId,
   entry,
 }: {
   projects: EntryComposerProject[];
@@ -191,6 +209,7 @@ export function EntryComposer({
   defaultExperimentLabel?: string;
   defaultStepLabel?: string;
   mode?: "capture" | "document";
+  chatDraftId?: string;
   entry?: EntryComposerInitialEntry;
 }) {
   const router = useRouter();
@@ -204,7 +223,12 @@ export function EntryComposer({
   const cameraInputId = `${mediaInputPrefix}-camera`;
   const previewUrls = useRef(new Set<string>());
   const bodyEditors = useRef(new Set<Editor>());
-  const registerBodyEditor = useCallback((editor: Editor) => { bodyEditors.current.add(editor); return () => { bodyEditors.current.delete(editor); }; }, []);
+  const [editorReady, setEditorReady] = useState(false);
+  const registerBodyEditor = useCallback((editor: Editor) => {
+    bodyEditors.current.add(editor);
+    setEditorReady(true);
+    return () => { bodyEditors.current.delete(editor); setEditorReady(!!bodyEditors.current.size); };
+  }, []);
   // After ＋ the keyboard is already up on a hidden field: the quick note's editor takes it over.
   const registerCaptureEditor = useCallback((editor: Editor) => {
     const unregister = registerBodyEditor(editor);
@@ -226,7 +250,7 @@ export function EntryComposer({
   const [submitStatus, setSubmitStatus] = useState("");
   const [conflict, setConflict] = useState<{title:string; contentMarkdown:string; updatedAt:string} | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const draftKey = entryDraftKey(entry?.id, baselineFields);
+  const draftKey = entryDraftKey(entry?.id, baselineFields, chatDraftId);
 
   useEffect(() => () => {
     previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
@@ -236,7 +260,7 @@ export function EntryComposer({
     let cancelled = false;
     loadEntryDraft<EntryComposerFields>(draftKey)
       .then(async (draft) => {
-        if (draft || entry || cancelled) return draft;
+        if (draft || entry || chatDraftId || cancelled) return draft;
         const legacy = await loadEntryDraft<EntryComposerFields>("entry-composer:new");
         if (!legacy || cancelled) return undefined;
         if (!entryDraftMatchesContext(baselineFields, legacy.fields)) {
@@ -280,7 +304,7 @@ export function EntryComposer({
         if (!cancelled) setHydrated(true);
       });
     return () => { cancelled = true; };
-  }, [baselineFields, baselineMedia, draftKey, entry, t]);
+  }, [baselineFields, baselineMedia, chatDraftId, draftKey, entry, t]);
 
   useEffect(() => {
     if (!hydrated || isSubmitting) return;
@@ -308,15 +332,25 @@ export function EntryComposer({
     setFields((current) => ({ ...current, [key]: value }));
   }
 
-  useChatFields({ title: [fields.title, title => updateField("title", title)] }, !hydrated || isSubmitting);
-  useChatTarget(hydrated && !isSubmitting ? ["contentMarkdown"] : [], values => {
+  const canFill = hydrated && editorReady && !isSubmitting;
+  const canDate = !entry && !captureMode && !fields.occurredAt;
+  useChatTarget(canFill ? ["contentMarkdown", ...(!fields.title.trim() ? ["title"] : []), ...(canDate ? ["occurredAt"] : [])] : [], fillEntry);
+  function fillEntry(values: Values) {
     const editor = shownEditor();
-    if (!values.contentMarkdown || !editor) return;
-    const paragraphs = values.contentMarkdown.split(/\r?\n/).map(text => ({
-      type: "paragraph", content: text ? [{ type: "text", text }] : [],
-    }));
-    editor.commands.insertContentAt(editor.state.doc.content.size, paragraphs);
-  });
+    if (!editor || !editor.isEditable) return false;
+    if (values.contentMarkdown) {
+      const paragraphs = values.contentMarkdown.split(/\r?\n/).map(text => ({
+        type: "paragraph", content: text ? [{ type: "text", text }] : [],
+      }));
+      if (!editor.commands.insertContentAt(editor.isEmpty ? { from: 0, to: editor.state.doc.content.size } : editor.state.doc.content.size, paragraphs)) return false;
+    }
+    if (!fields.title.trim() && values.title) updateField("title", values.title);
+    if (canDate && values.occurredAt) {
+      updateField("occurredAt", values.occurredAt);
+      updateField("eventTimePrecision", "date");
+    }
+    return true;
+  }
 
   function shownEditor() {
     const live = [...bodyEditors.current].filter(editor => !editor.isDestroyed);
@@ -439,6 +473,8 @@ export function EntryComposer({
     <ReferenceScope.Provider value={{ experimentId: fields.experimentId || undefined }}>
     <ToolRecordIntegration owner={toolOwner} title={fields.title} document={toolDocument} onChange={ignoreDocument} onOutput={placeOutput}>
     <form inert={isSubmitting} aria-busy={isSubmitting} onSubmit={submit} className="space-y-5">
+      {chatDraftId && canFill && !fields.title && !fields.contentMarkdown && !fields.occurredAt && !media.length
+        ? <EntryChatHandoff id={chatDraftId} fill={fillEntry} /> : null}
       <input id={cameraInputId} className="sr-only" disabled={isSubmitting} type="file" accept="image/*" capture="environment" onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }} />
       {captureMode ? (
         <section className="space-y-5 tablet:hidden">

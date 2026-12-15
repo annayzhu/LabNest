@@ -3,6 +3,8 @@ import readWorkbook from "read-excel-file/node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseTable, readAttachment, type Attachment } from "@/lib/copilot/side-chat-table";
 import { askModel, destination, prepareDraft } from "./turn";
+import { entryDate, entryRequest, localEntry } from "./entry";
+import { modelPrompt, readReply } from "@/lib/copilot/side-chat";
 import type { Tab } from "./Session";
 
 const sheet = parseTable([["名称", "数量", "单位"], ["qa-private-item", 3, "mL"]], "Stock");
@@ -11,6 +13,53 @@ const attachment: Attachment = {
   sheets: [{ sheet: "Cover", rows: [], headers: [] }, sheet], selected: 1,
 };
 const inventory = destination("/inventory/new", []);
+
+describe("New Entry from the side chat", () => {
+  const command = "我想要添加一个今日的entry 是做示例仪器 Real-Time Analyzer (QA) DP 设备的demo实验";
+  it("binds the request to the new Entry before the call, including from a different record", () => {
+    const intent = entryRequest(command);
+    const home = destination("/", [], false, !!intent);
+    expect(home.page).toBe("entries");
+    expect(home.route).toMatch(/^\/entries\/new\?chatDraft=[a-f\d-]{36}$/);
+    expect(home.route).not.toBe(destination("/entries/old", [], true, !!intent).route);
+    expect(destination("/experiments/old/edit", ["title"], false, true).page).toBe("entries");
+    const input = { page: home.page, fields: home.fields, revision: "1", history: [], share: false, message: command, locale: "zh" as const };
+    expect(modelPrompt(input).system).toContain("title, contentMarkdown");
+    const reply = readReply({ answer: "核对", action: "form", fields: { title: "设备试用", contentMarkdown: "QA DP 演示" } }, input);
+    const date = entryDate(command, new Date(2026, 11, 14, 23, 59));
+    const draft = prepareDraft(reply, home, undefined, true, date);
+    expect(draft?.fields).toEqual({ title: "设备试用", contentMarkdown: "QA DP 演示", occurredAt: "2026-12-14" });
+    expect(draft?.route).toBe(home.route);
+    expect(prepareDraft(reply, destination("/entries/old/edit", ["contentMarkdown"]), undefined, true, date)?.fields?.occurredAt).toBeUndefined();
+    expect(prepareDraft(reply, destination("/entries/new", ["contentMarkdown"]), undefined, true, date)?.fields?.occurredAt).toBeUndefined();
+  });
+  it("uses only the supplied note for a local draft, never a question, rejected fields or an invented result", () => {
+    const body = entryRequest(command)!.body;
+    expect(localEntry(body, true).fields).toEqual({ title: body.slice(1), contentMarkdown: body });
+    expect(entryRequest("请帮我新增一条今天的快速记录，内容是调试仪器")?.body).toBe("调试仪器");
+    expect(entryRequest("Create an entry for today: equipment demo")?.body).toBe("equipment demo");
+    expect(entryRequest("新建一条快速记录：-80 ℃，读数 -2.5")?.body).toBe("-80 ℃，读数 -2.5");
+    expect(entryRequest("添加一个今日的entry")?.body).toBe("");
+    for (const message of ["如何添加一个今日的entry", "添加一个entry是什么意思？", "添加记录怎么操作", "不要添加记录", "create an experiment", "edit my entry"]) {
+      expect(entryRequest(message)).toBeUndefined();
+    }
+    for (const message of ["今天补记昨天的实验", "新建一条记录", "今天整理 2026-11-29 的数据", "not today"]) expect(entryDate(message)).toBeUndefined();
+    expect(entryDate("today's entry", new Date(2026, 0, 1, 0, 1))).toBe("2026-01-01");
+  });
+  it("creates a distinct handoff for each validated Home proposal without using model URLs", () => {
+    const home = destination("/", []);
+    const proposal = { answer: "review", action: "form", fields: { contentMarkdown: "abc" }, target: "entries" } as const;
+    const draft = prepareDraft(proposal, home, undefined, true);
+    expect(draft?.route).toMatch(/^\/entries\/new\?chatDraft=/);
+    expect(draft?.route).toContain(draft?.newEntryId);
+    const current = destination(draft!.route, ["contentMarkdown"]);
+    const followUp = prepareDraft({ action: "form", answer: "ok", fields: { contentMarkdown: "follow-up" } }, current, undefined, true);
+    expect(followUp?.newEntryId).toBeUndefined();
+    expect(destination(draft!.route, ["contentMarkdown"], false, true).route).not.toBe(draft!.route);
+    expect(draft?.route).not.toBe(prepareDraft(proposal, home, undefined, true)?.route);
+    expect(() => prepareDraft(proposal, inventory, undefined, true)).toThrow("target");
+  });
+});
 
 describe("Chinese QA files", () => {
   it("recognizes the inventory sheet after an instruction sheet", async () => {

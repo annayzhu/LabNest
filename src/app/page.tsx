@@ -20,6 +20,7 @@ import { addDays as addLabDays, labClock, labDayKey, labInstant } from "@/lib/ex
 import { scheduledBlocks, type ScheduledBlockSummary } from "@/lib/experiment-schedule.server";
 import {
   calendarDateKey,
+  entryCalendarTime,
   calendarMonthKey,
   getCalendarGrid,
   parseCalendarMonth,
@@ -87,13 +88,17 @@ export default async function OverviewPage({
       },
     }),
     prisma.entry.findMany({
-      where: { occurredAt: { gte: calendarStart, lt: calendarEnd } },
+      where: { OR: [
+        { eventTimePrecision: { not: "date" }, occurredAt: { gte: calendarStart, lt: calendarEnd } },
+        { eventTimePrecision: "date", occurredAt: { gte: new Date(calendarDateKey(calendarStart)), lt: new Date(calendarDateKey(calendarEnd)) } },
+      ] },
       orderBy: { occurredAt: "asc" },
       select: {
         id: true,
         title: true,
         body: true,
         occurredAt: true,
+        eventTimePrecision: true,
         recordStatus: true,
         project: { select: { name: true } },
         researchPlan: { select: { title: true } },
@@ -169,10 +174,7 @@ export default async function OverviewPage({
       id: `entry-${entry.id}`,
       kind: "entry" as const,
       title: entry.title,
-      dateKey: calendarDateKey(entry.occurredAt),
-      startsAt: entry.occurredAt.toISOString(),
-      // Use the same lab clock for the date and time, including on a phone in another timezone.
-      timeLabel: format(entry.occurredAt, "HH:mm"),
+      ...entryCalendarTime(entry.occurredAt, entry.eventTimePrecision),
       href: `/entries/${entry.id}`,
       status: entry.recordStatus,
       context: entry.researchPlan?.title ?? entry.project?.name ?? undefined,

@@ -8,6 +8,19 @@ const input: ChatRequest = {
 };
 
 describe("Side chat permission boundaries", () => {
+  it("reuses per-module checks on Home including local-only analysis and spreadsheet mapping", () => {
+    const home = { ...input, page: "home" };
+    const answer = "ok";
+    expect(readReply({ answer, action: "analysis", target: "results", measures: ["quantity"], fields: { analysis: "made up" } }, home))
+      .toMatchObject({ target: "results", action: "analysis", measures: ["quantity"] });
+    expect(() => readReply({ answer, action: "form", target: "results", fields: { analysis: "made up" } }, home)).toThrow();
+    const proposal = { answer, action: "import", target: "inventory", mapping: { Item: "name" } };
+    expect(readReply(proposal, home)).toEqual(proposal);
+    expect(() => readReply({ ...proposal, mapping: { Item: "productId" } }, home)).toThrow();
+    expect(() => readReply({ ...proposal, target: "entries" }, input)).toThrow();
+    expect(() => readReply({ ...proposal, target: undefined }, home)).toThrow();
+    expect(modelPrompt(home).user).not.toContain("hidden-row-421");
+  });
   it("omits original cell text from the default model request", () => {
     expect(modelPrompt(input).user).not.toContain("hidden-row-421");
     expect(chatRequest.safeParse({ ...input, raw: "secret" }).success).toBe(false);

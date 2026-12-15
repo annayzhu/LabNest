@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calendarDateKey,
   calendarMonthKey,
+  entryCalendarTime,
   getCalendarGrid,
   groupCalendarActivities,
   parseCalendarMonth,
@@ -9,6 +10,11 @@ import {
 } from "./overview-calendar";
 
 describe("overview calendar", () => {
+  it("keeps a day-only entry on the same calendar date and does not show a clock time", () => {
+    const date = new Date("2026-12-01T00:00:00Z");
+    expect(entryCalendarTime(date, "date")).toEqual({ dateKey: "2026-12-01", startsAt: date.toISOString() });
+    expect(entryCalendarTime(new Date(2026, 11, 1, 10, 45), "datetime").timeLabel).toBe("10:45");
+  });
   it("parses a valid month and falls back for invalid input", () => {
     const fallback = new Date(2026, 7, 8, 12);
 

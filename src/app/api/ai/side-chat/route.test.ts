@@ -53,6 +53,22 @@ describe("Side chat API", () => {
     expect(JSON.stringify(service.describeImage.mock.calls)).not.toContain("private-name");
     expect(service.complete).not.toHaveBeenCalled();
   });
+  it("accepts a Home entry but rejects unrelated fields, record IDs, arbitrary routes and writes", async () => {
+    const home = { page: "home", fields: [], message: "把今天的设备演示记在快速记录里" };
+    const draft = { action: "form", target: "entries", answer: "请核对", fields: { title: "仪器演示", contentMarkdown: "演示仪器" } };
+    service.complete.mockResolvedValue({ text: JSON.stringify(draft) });
+    expect(await (await POST(request(home))).json()).toEqual(draft);
+    expect(service.complete.mock.calls[0][0]).toContain("contentMarkdown");
+    for (const invalid of [
+      { target: "/entries/new" }, { target: "constructor" }, { target: "projects" }, { action: "save" },
+      { fields: { ...draft.fields, experimentId: "other" } }, { fields: { ...draft.fields, occurredAt: "1900-01-01" } },
+    ]) {
+      service.complete.mockResolvedValue({ text: JSON.stringify({ ...draft, ...invalid }) });
+      expect((await POST(request(home))).status).toBe(422);
+    }
+    service.complete.mockResolvedValue({ text: JSON.stringify({ action: "answer", answer: "说明" }) });
+    expect(await (await POST(request(home))).json()).toEqual({ action: "answer", answer: "说明" });
+  });
   it("validates both sides of the provider call and cannot forward a write action", async () => {
     service.complete.mockResolvedValue({ text: '{"answer":"ok","action":"save","fields":{"name":"unexpected"}}' });
     expect((await POST(request({}))).status).toBe(422);

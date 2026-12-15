@@ -343,6 +343,8 @@ export const zhUi: Record<string, string> = {
   "Figures from this record's tables": "用这条记录里的表格作图",
   "Plate, controls and reaction mix": "孔板、对照和反应配液",
   "Record content": "记录内容",
+  "Entry details": "记录详情",
+  "Draft saved locally. Unfinished inline uploads may need the file reselected after reload.": "草稿已保存在本机。若文件未上传完，刷新后可能需要重新选择。",
   "Saving originals…": "正在保存原始文件…",
   "Draft recovery is ready": "草稿可恢复",
   "Discard draft": "放弃草稿",

@@ -29,6 +29,8 @@ const token = randomUUID();
 const encrypted = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
 const secret = ["v1", ...[iv, cipher.getAuthTag(), encrypted].map(b => b.toString("base64"))].join(":");
 const seen = [];
+const entryMessage = "我想要添加一个今日的entry 是做示例仪器 Model QA 设备的demo实验";
+const malformedEntry = "新建一条今日的快速记录，内容是测试设备校准";
 const fake = createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer " + token) { res.writeHead(403).end(); return; }
   let body = "";
@@ -36,10 +38,16 @@ const fake = createServer(async (req, res) => {
   const msg = JSON.parse(JSON.parse(body).messages.at(-1).content);
   seen.push(msg);
   let answer = { answer: "Synthetic answer " + seen.length, action: "answer" };
-  if (msg.message === "bring this into stock") {
+  if (msg.message === entryMessage) answer = {
+    answer: "请核对仪器演示记录。", action: "form", fields: { title: "Model QA 演示实验", contentMarkdown: "示例仪器 Model QA 设备演示。" },
+  };
+  if (msg.message === malformedEntry) answer = {
+    answer: "untrusted", action: "form", fields: { title: "untrusted", recordStatus: "submitted" },
+  };
+  if (msg.message === "Prepare the items in this table for stock registration and row-by-row review.") {
     answer = { answer: "Stock draft", action: "import", mapping: { MaterialXYZ: "name", CountXYZ: "currentQuantity", UOM: "unit" } };
   }
-  if (msg.message === "fill my results by group") {
+  if (msg.message === "Use group to group measurements and draft results for each group.") {
     answer = { answer: "Result draft", action: "analysis", groupBy: "group", measures: ["signal"], fields: { analysis: "invented 9999" } };
   }
   if (msg.message === "draft a project") answer = { action: "form", answer: "Project draft", fields: { name: "Synthetic " + run, description: "Example text" } };
@@ -75,6 +83,25 @@ async function screens(label) {
 }
 const btn = name => page.getByRole("button", {name, exact: true});
 const panel = () => page.locator(".ln-side-chat");
+async function choosePrompt(label, replacement) {
+  const requests = seen.length;
+  const composer = panel().getByRole("textbox", {name:"Message"});
+  await panel().getByRole("group", { name: "Prompt suggestions" }).getByRole("button", { name: label }).click();
+  if (replacement) {
+    assert(await btn("Send").isDisabled());
+    await page.waitForFunction(() => {
+      const field = document.activeElement;
+      return field instanceof HTMLTextAreaElement && field.selectionEnd > field.selectionStart;
+    });
+    await page.keyboard.press("Enter");
+    assert(await btn("Send").isDisabled());
+    await page.keyboard.insertText(replacement);
+    assert((await composer.inputValue()).includes(replacement));
+  }
+  assert(await btn("Send").isEnabled());
+  assert.equal(seen.length, requests);
+  return composer;
+}
 async function open(path) {
   await page.goto(base + path);
   await page.locator(".ln-ai-trigger:visible").click();
@@ -121,6 +148,40 @@ try {
   await page.addInitScript(() => localStorage.setItem("labnest.locale","en"));
   const exceptions = [];
   page.on("pageerror", e => exceptions.push(String(e)));
+  await open("/");
+  const promptInput = await choosePrompt("Log today's work", "instrument demo");
+  assert.equal(await promptInput.inputValue(), "Create an entry for today: instrument demo");
+  assert.equal(seen.length, 0);
+  await promptInput.fill("");
+  const entriesBefore = await count("Entry");
+  const localDay = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE").format(new Date()));
+  await message(malformedEntry);
+  await panel().getByText(/model reply was invalid/i).waitFor();
+  await panel().getByText("Prompt suggestions", {exact:true}).click();
+  await panel().getByRole("button", { name: "Log today's work" }).waitFor();
+  assert.equal(seen.at(-1).page, "entries");
+  assert.equal(await panel().getByText(/untrusted/).count(), 0);
+  await btn("New chat").click();
+  await message(entryMessage);
+  await panel().getByRole("link", { name: "Open and fill new entry" }).click();
+  await panel().getByText(/Inserted. Use the page to save/).waitFor();
+  assert.equal(seen.at(-1).page, "entries");
+  assert.equal(new URL(page.url()).pathname, "/entries/new");
+  assert(!page.url().includes("Model"));
+  assert.equal(await page.locator('main input[aria-label="Entry title"]').inputValue(), "Model QA 演示实验");
+  assert.equal(await page.locator('main input[type="date"]').inputValue(), localDay);
+  assert.equal(await page.locator('main [contenteditable="true"]').getByText("示例仪器 Model QA 设备演示。", { exact: true }).count(), 1);
+  await screens("entry");
+  assert.equal(await count("Entry"), entriesBefore);
+  await page.locator('main input[aria-label="Entry title"]').fill("Reviewed " + run);
+  await btn("Save Entry").click();
+  await page.waitForURL(u => /^\/entries\/[^/]+$/.test(u.pathname) && !u.pathname.endsWith("/new"));
+  assert.equal(await count("Entry"), entriesBefore + 1);
+  const saved = await db.query('SELECT title,body,"eventTimePrecision","occurredAt"::text AS stamp FROM "Entry" WHERE id=$1',[new URL(page.url()).pathname.split("/").pop()]);
+  assert.equal(saved.rows[0].title, "Reviewed " + run);
+  assert.equal(saved.rows[0].body, "示例仪器 Model QA 设备演示。");
+  assert.equal(saved.rows[0].eventTimePrecision, "date");
+  assert.equal(saved.rows[0].stamp.slice(0, 10), localDay);
   await open("/inventory/new");
   await screens("empty");
   const names = ["synthetic-first-" + run, "synthetic-last-" + run];
@@ -128,7 +189,9 @@ try {
   const file = await writeXlsxFile([{ sheet: "Stock", data }]).toBuffer();
   const before = await count("InventoryItem");
   await drop("synthetic-stock-long-name-" + run.repeat(5) + ".xlsx",file);
-  await message("bring this into stock");
+  await choosePrompt("Draft a stock import");
+  assert(!(await panel().getByRole("checkbox").isChecked()));
+  await btn("Send").click();
   await btn("Review rows on page").click();
   assert(!JSON.stringify(seen.at(-1)).includes(names[0]));
   await btn("Import 2 records").waitFor();
@@ -163,7 +226,9 @@ try {
   assert.equal(await panel().locator('[role="tab"]').count(),1);
   const csv = ["sample_id,group,signal",...Array.from({length:64},(_,i)=>[10000+i,i<32?"A":"B",i+1].join(",")),"10064,B,NA"].join("\n");
   await drop("synthetic.csv",Buffer.from(csv));
-  await message("fill my results by group");
+  await choosePrompt("Group results", "group");
+  assert(!(await panel().getByRole("checkbox").isChecked()));
+  await btn("Send").click();
   await btn("Fill this page").click();
   assert.equal(seen.at(-1).table.count,65);
   assert(!("fileContent" in seen.at(-1)));

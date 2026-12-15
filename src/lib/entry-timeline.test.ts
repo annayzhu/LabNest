@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryCardLayout, groupEntriesByMonth, summarizeProjectCollections } from "./entry-timeline";
+import { entryCardLayout, entryTimelineTimestamp, formatEntryCardTimestamp, formatEntryDetailTimestamp, groupEntriesByMonth, summarizeProjectCollections } from "./entry-timeline";
 import type { Entry } from "./types";
 
 function entry(overrides: Partial<Entry> & Pick<Entry, "id" | "occurredAt">): Entry {
@@ -17,6 +17,14 @@ function entry(overrides: Partial<Entry> & Pick<Entry, "id" | "occurredAt">): En
 }
 
 describe("entry timeline", () => {
+  it("keeps date-only entries on the recorded day without inventing a clock time", () => {
+    const record = entry({ id: "day", occurredAt: "2026-12-01T00:00:00.000Z", eventTimePrecision: "date" });
+    const stamp = entryTimelineTimestamp(record);
+    expect(stamp).toBe("2026-12-01");
+    expect(formatEntryDetailTimestamp(stamp, "zh")).toBe("2026年12月1日 星期二");
+    expect(formatEntryCardTimestamp(stamp, "en")).toBe("Tuesday, Dec 1");
+    expect(groupEntriesByMonth([record])[0].key).toBe("2026-12");
+  });
   it("features only the newest entry in each chronological group", () => {
     expect(entryCardLayout(0)).toBe("featured");
     expect(entryCardLayout(1)).toBe("standard");

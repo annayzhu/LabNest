@@ -28,6 +28,12 @@ export function calendarDateKey(date: Date) {
   return format(date, "yyyy-MM-dd");
 }
 
+export function entryCalendarTime(date: Date, precision: string) {
+  const startsAt = date.toISOString();
+  if (precision === "date") return { dateKey: startsAt.slice(0, 10), startsAt };
+  return { dateKey: calendarDateKey(date), startsAt, timeLabel: format(date, "HH:mm") };
+}
+
 export function parseCalendarMonth(value: string | undefined, fallback = new Date()) {
   const match = value?.match(calendarMonthPattern);
   if (!match) return startOfMonth(fallback);

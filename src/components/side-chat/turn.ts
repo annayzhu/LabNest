@@ -1,29 +1,45 @@
 import { newClientMutationId } from "@/lib/client-mutation-id";
-import { importFields, importModule, pageFields, type ChatRequest, type Reply, type Values } from "@/lib/copilot/side-chat";
+import { importFields, importModule, newRecordFields, pageFields, type ChatRequest, type NewRecordPage, type Reply, type Values } from "@/lib/copilot/side-chat";
 import { resultDraft, tableContext, type Attachment, type Table } from "@/lib/copilot/side-chat-table";
 import { structuredModules } from "@/lib/structured-modules";
 import { headerNames } from "@/lib/structured-template";
 import type { Draft, Tab } from "./Session";
 
-export function destination(route: string, keys: string[], editAvailable = false) {
+type Destination = { page: string; route: string; fields: string[]; newEntryId?: string };
+
+function newDestination(page: NewRecordPage): Destination {
+  if (!Object.hasOwn(newRecordFields, page)) throw Error("target");
+  const newEntryId = page === "entries" ? newClientMutationId() : undefined;
+  const suffix = newEntryId ? "?chatDraft=" + newEntryId
+    : ["results", "experiments", "research-plans"].includes(page) ? "?toolDraft=" + newClientMutationId() : "";
+  return { page, fields: newRecordFields[page], route: "/" + page + "/new" + suffix, newEntryId };
+}
+
+export function destination(route: string, keys: string[], editAvailable = false, newEntry = false): Destination {
   const path = route.split("?")[0];
   const page = path.split("/")[1] || "home";
+  if (newEntry && (path !== "/entries/new" || route.includes("chatDraft="))) return newDestination("entries");
   // Only follow the current record's own Edit link, when the page offers it.
   if (editAvailable && !keys.length && /^\/(results|experiments|research-plans|entries|reports)\/[^/]+$/.test(path)) {
     return { page, fields: pageFields[page].filter(key => !["title", "tags", "purpose", "objective", "hypothesis", "rationale"].includes(key)), route: path + "/edit" };
   }
   // List pages may hand off to a new record, never to an arbitrary record supplied by the model.
-  const newPage = path === "/" + page && ["results", "entries", "samples", "protocols", "reports"].includes(page);
-  const fields = !newPage ? keys : page === "samples" ? ["sampleTable"] : page === "reports" ? ["title", "tags"] : pageFields[page];
-  const suffix = newPage && page === "results" ? "?toolDraft=" + newClientMutationId() : "";
-  return { page, fields, route: newPage ? "/" + page + "/new" + suffix : route };
+  if (path === "/" + page && ["results", "entries", "samples", "protocols", "reports"].includes(page)) {
+    return newDestination(page as NewRecordPage);
+  }
+  return { page, fields: keys, route };
 }
 
-export function prepareDraft(reply: Reply, target: ReturnType<typeof destination>, attachment: Attachment | undefined, zh: boolean): Draft | undefined {
-  const { route, page, fields } = target;
-  const table = attachment?.sheets[attachment.selected];
+export function prepareDraft(reply: Reply, target: Destination, attachment: Attachment | undefined, zh: boolean, entryDate?: string): Draft | undefined {
   if (reply.action === "answer") return;
-  if (reply.action === "form") return { route, fields: reply.fields };
+  if (reply.target && target.page !== "home") throw Error("target");
+  const { route, page, fields, newEntryId } = reply.target ? newDestination(reply.target) : target;
+  const table = attachment?.sheets[attachment.selected];
+  if (reply.action === "form") {
+    const entry = page === "entries" && route.split("?")[0] === "/entries/new";
+    const date = entry && entryDate && (newEntryId || fields.includes("occurredAt"));
+    return { route, newEntryId, fields: date ? { ...reply.fields, occurredAt: entryDate } : reply.fields };
+  }
   if (reply.action === "analysis" && table && attachment && fields.includes("analysis")) {
     const draft = resultDraft(table, attachment.file.name, reply, zh);
     return { route, statistics: true, fields: Object.fromEntries(Object.entries(draft).filter(([key]) => fields.includes(key))) };
@@ -64,7 +80,7 @@ function checkedMapping(page: keyof typeof structuredModules, table: Table, prop
   return mapping;
 }
 
-export async function askModel(tab: Tab, target: ReturnType<typeof destination>, zh: boolean, revision: string, signal: AbortSignal) {
+export async function askModel(tab: Tab, target: Destination, zh: boolean, revision: string, signal: AbortSignal) {
   const { attachment, share } = tab;
   const table = attachment?.sheets[attachment.selected];
   const body = new FormData();

@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { z } from "zod";
 import { AppShell } from "@/components/AppShell";
 import { EntryComposer } from "@/components/EntryComposer";
 import { PageHeader } from "@/components/PageHeader";
@@ -15,6 +16,8 @@ export default async function NewEntryPage({ searchParams }: { searchParams?: Pa
   const protocolVersionId = firstSearchParam(params, "protocolVersionId") ?? "";
   const captureMode = firstSearchParam(params, "mode") === "capture";
   const requestedExperiment = firstSearchParam(params, "experiment") ?? "";
+  const chatDraftId = !requestedExperiment && !protocolVersionId && !captureMode
+    ? z.uuid().safeParse(firstSearchParam(params, "chatDraft")).data : undefined;
   // ＋ on a phone asks for "active": the experiment in progress, at its first unfinished step.
   const active = requestedExperiment === "active" ? await prisma.experiment.findFirst({
     where: { status: ExperimentStatus.running }, orderBy: { updatedAt: "desc" },
@@ -41,7 +44,8 @@ export default async function NewEntryPage({ searchParams }: { searchParams?: Pa
           />
         </div>
         <EntryComposer
-          key={JSON.stringify([experiment?.id, experiment?.steps?.[0]?.id, protocolVersionId, captureMode])}
+          key={JSON.stringify([experiment?.id, experiment?.steps?.[0]?.id, protocolVersionId, captureMode, chatDraftId])}
+          chatDraftId={chatDraftId}
           projects={projects}
           researchPlans={researchPlans.map((plan) => ({ id: plan.id, title: plan.title, code: plan.code ?? undefined, projectId: plan.projectId, projectName: plan.project.name }))}
           protocols={protocols.flatMap((protocol) => protocol.versions.map((version) => ({ id: version.id, label: `${protocol.canonicalTitle ?? protocol.title}${protocol.humanCode ? ` / ${protocol.humanCode}` : ""} / ${version.displayVersion} / ${version.reviewStage}` })))}

@@ -5,12 +5,13 @@ import { newClientMutationId } from "@/lib/client-mutation-id";
 import type { Values } from "@/lib/copilot/side-chat";
 import type { Attachment, Table } from "@/lib/copilot/side-chat-table";
 import type { StructuredModuleKey } from "@/lib/structured-modules";
+import type { ChatPrompt } from "./prompts";
 
 export type Review = { file: File; mapping: Values; module: StructuredModuleKey };
-export type Draft = { route: string; statistics?: boolean; fields?: Values; review?: Review; samples?: Table; applied?: boolean };
+export type Draft = { route: string; newEntryId?: string; statistics?: boolean; fields?: Values; review?: Review; samples?: Table; applied?: boolean };
 export type Line = { role: "user" | "assistant"; text: string; source?: string; page?: string; draft?: Draft; private?: boolean; error?: boolean };
 export type Tab = {
-  id: string; lines: Line[]; input: string; attachment?: Attachment; share?: boolean;
+  id: string; lines: Line[]; input: string; prompt?: ChatPrompt; attachment?: Attachment; share?: boolean;
   request?: AbortController; reading?: boolean; error?: string;
 };
 type Target = { keys: string[]; fill: (values: Values, samples?: Table) => void };
